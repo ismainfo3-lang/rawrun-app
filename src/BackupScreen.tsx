@@ -21,7 +21,7 @@ export function BackupScreen({onClose}:{onClose:()=>void}){
  <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / CLOUD</Text><Pressable disabled={busy} onPress={onClose} style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
  <ScrollView contentContainerStyle={s.content}>
  <Text style={s.display}>Tu copia.</Text><Text style={s.body}>Solo fecha, tiempo activo y distancia. Ni coordenadas ni fotos. No aparece en la comunidad.</Text>
- {!loaded?<Text style={s.muted}>Comprobando cuenta…</Text>:!session||!supabase?<View style={s.empty}><Text style={s.h2}>Inicia sesión primero.</Text><Text style={s.muted}>Ve a Perfil > Cuenta e inicio de sesión.</Text></View>:<BackupBody key={session.user.id} client={supabase} uid={session.user.id} email={session.user.email??'Tu cuenta'} onBusy={setBusy}/>}
+ {!loaded?<Text style={s.muted}>Comprobando cuenta…</Text>:!session||!supabase?<View style={s.empty}><Text style={s.h2}>Inicia sesión primero.</Text><Text style={s.muted}>Abre Cuenta e inicio de sesión desde Perfil.</Text></View>:<BackupBody key={session.user.id} client={supabase} uid={session.user.id} email={session.user.email??'Tu cuenta'} onBusy={setBusy}/>}
  <Text style={s.muted}>El diario original continúa en este dispositivo. Las copias se consultan aquí, no se suman dos veces a tus estadísticas.</Text>
  </ScrollView></SafeAreaView></Modal>;
 }
