@@ -18,6 +18,7 @@ import {DeveloperLab} from './src/DeveloperLab';
 import {AccountScreen} from './src/AccountScreen';
 import {BackupScreen} from './src/BackupScreen';
 import {FriendsScreen} from './src/FriendsScreen';
+import {FeedScreen} from './src/FeedScreen';
 import {useAuthRefresh} from './src/backend';
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
   const [accountOpen,setAccountOpen]=useState(false);
   const [backupOpen,setBackupOpen]=useState(false);
   const [friendsOpen,setFriendsOpen]=useState(false);
+  const [feedOpen,setFeedOpen]=useState(false);
   useAuthRefresh();
   const [detail,setDetail] = useState<Finished | null>(null);
   const [activityView,setActivityView] = useState<'Semana' | 'Diario'>('Semana');
@@ -239,7 +241,7 @@ export default function App() {
         <View style={s.heading}><Text style={s.micro}>02 / RUN TOGETHER</Text><Text style={s.display}>Comunidad.</Text><Text style={s.body}>Cada persona, una perspectiva.</Text></View>
         <View style={s.feature}><View style={s.spread}><Text style={s.lightMicro}>RAW MOMENTS</Text><FrameMark size={28} color={t.signal}/></View><View style={s.duo}><View style={s.photoPlaceholder}><FrameMark size={54} color={t.signal}/><Text style={s.lightMicro}>01 / ENTORNO</Text></View><View style={s.photoPlaceholder2}><Text style={s.photoIndex}>02</Text><Text style={s.lightMicro}>TU PERSPECTIVA</Text></View></View><Text style={s.featureTitle}>Una carrera. Dos miradas.</Text><Text style={s.featureSub}>Tu momento en color, con tus kilómetros y tu historia.</Text></View>
         <View style={s.surface}><Text style={s.micro}>RAW / FRIENDS</Text><Text style={s.h2}>Corre con tu gente.</Text><Text style={s.muted}>Busca corredores por su usuario, envía solicitudes y acepta a tus amigos.</Text><Action label="Amigos y solicitudes" kind="signal" onPress={()=>setFriendsOpen(true)}/></View>
-        <View style={s.empty}><Text style={s.h2}>Aún no hay publicaciones</Text><Text style={s.muted}>Las publicaciones y las fotos se activarán en la siguiente fase.</Text></View>
+        <View style={s.surface}><Text style={s.micro}>RAW / FEED</Text><Text style={s.h2}>Momentos reales.</Text><Text style={s.muted}>Comparte una carrera guardada y descubre las dos perspectivas de otros corredores.</Text><Action label="Abrir Raw Moments" kind="signal" onPress={()=>setFeedOpen(true)}/></View>
       </>}
       {tab==='Correr'&&<>
         <View style={s.spread}><View style={s.heading}><Text style={s.micro}>03 / EN MOVIMIENTO</Text><Text style={s.display}>Correr.</Text></View><View style={s.status}><View style={[s.dot,{backgroundColor:running&&gps==='GPS conectado'?'#557C38':t.mist}]}/><Text style={s.micro}>{gps==='GPS conectado'?'GPS OK':running?'GPS…':'GPS'}</Text></View></View>
@@ -272,13 +274,14 @@ export default function App() {
         <Pressable onPress={()=>{setActivityView('Diario');setTab('Actividad');}} style={s.surface}><View style={s.spread}><Text style={s.h2}>Mi diario</Text><Text style={s.arrow}>↗</Text></View><Text style={s.muted}>Recupera tus carreras y momentos.</Text></Pressable>
         <View style={s.surface}><Text style={s.micro}>RAW / ACCOUNT</Text><Text style={s.h2}>Tu cuenta RawRun.</Text><Text style={s.muted}>Crea tu identidad de corredor o entra con tu cuenta. Tu diario local permanece en este dispositivo.</Text><Action label="Cuenta e inicio de sesión" onPress={()=>setAccountOpen(true)} kind="signal"/></View>
         <View style={s.surface}><Text style={s.micro}>RAW / CLOUD</Text><Text style={s.h2}>Copia privada de carreras.</Text><Text style={s.muted}>Guarda las estadísticas de una carrera en tu cuenta. Tus fotos y recorrido GPS siguen en este iPhone.</Text><Action label="Mis copias privadas" onPress={()=>setBackupOpen(true)} kind="outline" disabled={!ready||!!run}/></View>
-        <View style={s.surface}><Text style={s.h2}>Privacidad</Text><Text style={s.muted}>Tu diario y perfil local permanecen en este dispositivo. La cuenta online guarda únicamente los datos de acceso y el perfil que decidas crear. Solo se guardan online las estadísticas de las carreras que confirmes en Copia privada. Las fotos y coordenadas siguen en local.</Text></View>
+        <View style={s.surface}><Text style={s.h2}>Privacidad</Text><Text style={s.muted}>Tu diario y perfil local permanecen en este dispositivo. La cuenta online guarda únicamente los datos de acceso y el perfil que decidas crear. Solo se guardan online las estadísticas de las carreras que confirmes en Copia privada. Las coordenadas siguen en local. Las fotos solo salen de este iPhone si confirmas una publicación en Raw Moments.</Text></View>
       </>}
     </ScrollView>
     <Nav active={tab} onChange={setTab}/>
     {accountOpen&&<AccountScreen onClose={()=>setAccountOpen(false)}/>}
     {backupOpen&&<BackupScreen onClose={()=>setBackupOpen(false)}/>}
     {friendsOpen&&<FriendsScreen onClose={()=>setFriendsOpen(false)}/>}
+    {feedOpen&&<FeedScreen onClose={()=>setFeedOpen(false)}/>}
     {captureOpen&&run&&<MomentCapture key={run.id} run={run} onClose={()=>setCaptureOpen(false)} onSave={saveMoment} onRetake={reserveRetake}/>}
     <Modal visible={detail!==null} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setDetail(null)}>
       <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / RECAP</Text><Pressable onPress={()=>setDetail(null)} accessibilityRole="button" style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
