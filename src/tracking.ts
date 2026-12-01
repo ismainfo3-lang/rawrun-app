@@ -2,11 +2,13 @@ import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
 import { addPoint,pause } from './run.mjs';
 import {advanceMoment} from './moment.mjs';
+import {syncMomentNotification} from './momentNotifications';
 import { updateState } from './session';
 const TASK='rawrun-active-location-v1';
 TaskManager.defineTask<{locations:Location.LocationObject[]}>(TASK,async({data,error})=>{
   if(error){
     await updateState(s=>s.run?.resumeAt!=null?{...s,run:pause(s.run,Math.max(s.run.resumeAt,s.checkpoint)),trackingError:'El sistema interrumpió el GPS'}:s);
+    try{await syncMomentNotification(null);}catch{/* Best effort cancel after system interruption. */}
     try{await stopTracking();}catch{/* UI reports interruption; user can retry stop. */}
     return;
   }
