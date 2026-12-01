@@ -24,7 +24,7 @@ export function FeedScreen({onClose}:{onClose:()=>void}){
  <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / FEED</Text><Pressable disabled={busy} onPress={onClose} style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
  <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
  <Text style={s.display}>Raw Moments.</Text><Text style={s.body}>Una carrera. Dos miradas.</Text>
- {!loaded?<Text style={s.muted}>Comprobando cuenta…</Text>:!session||!supabase?<View style={s.empty}><Text style={s.h2}>Inicia sesión.</Text><Text style={s.muted}>Ve a Perfil > Cuenta e inicio de sesión.</Text></View>:<FeedBody key={session.user.id} client={supabase} uid={session.user.id} email={session.user.email??'Tu cuenta'} onBusy={setBusy}/>}
+ {!loaded?<Text style={s.muted}>Comprobando cuenta…</Text>:!session||!supabase?<View style={s.empty}><Text style={s.h2}>Inicia sesión.</Text><Text style={s.muted}>Ve a Perfil &gt; Cuenta e inicio de sesión.</Text></View>:<FeedBody key={session.user.id} client={supabase} uid={session.user.id} email={session.user.email??'Tu cuenta'} onBusy={setBusy}/>}
  </ScrollView></SafeAreaView></Modal>;
 }
 function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;email:string;onBusy:(v:boolean)=>void}){
@@ -132,7 +132,7 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
  const chosen=eligible.find(r=>r.id===selected);
  return <>
  {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}{!!notice&&<View style={s.signalSurface}><Text style={s.body}>{notice}</Text></View>}
- {!loaded?<><Text style={s.muted}>{busy?'Cargando momentos…':'No se pudo cargar.'}</Text><Action label="Reintentar" disabled={busy} onPress={()=>{void act(refresh);}}/></>:!joined?<View style={s.empty}><Text style={s.h2}>Activa tu perfil social.</Text><Text style={s.muted}>Ve a Comunidad > Amigos y solicitudes y participa voluntariamente.</Text></View>:<>
+ {!loaded?<><Text style={s.muted}>{busy?'Cargando momentos…':'No se pudo cargar.'}</Text><Action label="Reintentar" disabled={busy} onPress={()=>{void act(refresh);}}/></>:!joined?<View style={s.empty}><Text style={s.h2}>Activa tu perfil social.</Text><Text style={s.muted}>Ve a Comunidad &gt; Amigos y solicitudes y participa voluntariamente.</Text></View>:<>
  <View style={s.segment}>{(['Amigos','Explorar','Recuerdos','Publicar'] as const).map(x=><Pressable key={x} disabled={busy} accessibilityRole="button" accessibilityState={{selected:section===x}} onPress={()=>setSection(x)} style={[s.segmentItem,section===x&&s.segmentSelected]}><Text style={[s.micro,section===x&&{color:t.paper}]}>{x}</Text></Pressable>)}</View>
  {section==='Publicar'?<>
  <Text style={s.h2}>Elige una carrera.</Text><Text style={s.muted}>Solo carreras reales con dos fotos guardadas en este iPhone.</Text>
