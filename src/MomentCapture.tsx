@@ -1,14 +1,16 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Alert,AppState,Image,Modal,Pressable,SafeAreaView,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {Alert,AppState,Modal,Pressable,SafeAreaView,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {CameraView,useCameraPermissions} from 'expo-camera';
 import type {Run,MomentPhotos} from './run.mjs';
 import {canCapture} from './moment.mjs';
 import {persistPair,deletePair,photoUri} from './momentMedia';
 import {theme as t} from './theme';
 import {Action,FrameMark,s} from './ui';
+import {StudioFrame} from './RawStudio';
+import {DEFAULT_FRAME} from './studioLayout.mjs';
 
 export function RawFrame({pair}:{pair:MomentPhotos}){
- return <View style={styles.frame}><View style={s.spread}><Text style={s.lightMicro}>RAW / FRAME</Text><Text style={s.lightMicro}>{new Date(pair.capturedAt).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</Text></View><View style={styles.duo}><Image accessibilityLabel="Foto del entorno" source={{uri:photoUri(pair.back)}} style={styles.back}/><Image accessibilityLabel="Selfie del corredor" source={{uri:photoUri(pair.front)}} style={styles.front}/></View><Text style={s.lightMicro}>01 / ENTORNO     02 / TU PERSPECTIVA</Text></View>;
+ return <StudioFrame photos={{back:photoUri(pair.back),front:photoUri(pair.front)}} layout={DEFAULT_FRAME}/>;
 }
 export function MomentCapture({run,onClose,onSave,onRetake}:{run:Run;onClose:()=>void;onSave:(pair:MomentPhotos,replacing:boolean)=>Promise<boolean>;onRetake:()=>Promise<boolean>}){
  const [permission,request]=useCameraPermissions();

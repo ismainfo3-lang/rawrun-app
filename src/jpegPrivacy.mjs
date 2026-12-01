@@ -51,3 +51,44 @@ export function decodeBase64(value){
  }
  return out;
 }
+
+// Orientation is a visual instruction, not location/identity metadata.
+// Parse only IFD0's SHORT Orientation tag; never copy the original EXIF block.
+export function readJpegOrientation(bytes){
+ if(bytes.length<4||bytes[0]!==255||bytes[1]!==216)return 1;
+ let i=2;
+ while(i+4<=bytes.length&&bytes[i]===255){
+  while(i<bytes.length&&bytes[i]===255)i++;
+  const code=bytes[i++];if(code===218||code===217||i+2>bytes.length)break;
+  const len=bytes[i]*256+bytes[i+1],start=i+2,end=i+len;
+  if(len<2||end>bytes.length)break;
+  if(code===225&&end-start>=14&&bytes[start]===69&&bytes[start+1]===120&&bytes[start+2]===105&&bytes[start+3]===102&&bytes[start+4]===0&&bytes[start+5]===0){
+   const b=start+6,view=new DataView(bytes.buffer,bytes.byteOffset+b,end-b);
+   const order=view.getUint16(0,false),le=order===0x4949;
+   if((le||order===0x4d4d)&&view.getUint16(2,le)===42){
+    const off=view.getUint32(4,le);
+    if(off>=8&&off+2<=view.byteLength){
+     const n=view.getUint16(off,le);
+     if(off+2+n*12<=view.byteLength)for(let k=0;k<n;k++){
+      const e=off+2+k*12;
+      if(view.getUint16(e,le)===0x112&&view.getUint16(e+2,le)===3&&view.getUint32(e+4,le)===1){
+       const value=view.getUint16(e+8,le);return value>=1&&value<=8?value:1;
+      }
+     }
+    }
+   }
+  }
+  i=end;
+ }
+ return 1;
+}
+export function sanitizeJpegForUpload(bytes){
+ const orientation=readJpegOrientation(bytes);
+ const clean=stripJpegMetadata(bytes);
+ if(orientation===1)return clean;
+ // Fresh minimal big-endian TIFF IFD with exactly one orientation tag.
+ const exif=Uint8Array.of(255,225,0,34,69,120,105,102,0,0,77,77,0,42,0,0,0,8,0,1,1,18,0,3,0,0,0,1,0,orientation,0,0,0,0,0,0);
+ const result=new Uint8Array(clean.length+exif.length);
+ result.set(clean.subarray(0,2));result.set(exif,2);result.set(clean.subarray(2),2+exif.length);
+ return result;
+}

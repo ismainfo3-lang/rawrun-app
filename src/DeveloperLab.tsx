@@ -4,7 +4,9 @@ import * as N from 'expo-notifications';
 import {Action,Brand,FrameMark,Metric,s} from './ui';
 import {theme as t} from './theme';
 import {MomentCapture,RawFrame} from './MomentCapture';
-import {deletePair} from './momentMedia';
+import {deletePair,photoUri} from './momentMedia';
+import {StudioEditor} from './RawStudio';
+import {DEFAULT_FRAME,type FrameLayout} from './studioLayout.mjs';
 import {makeSimulation,tickSimulation,sampleRoute,expireSimulation,advanceSnooze} from './devSimulation.mjs';
 import {canCapture,snoozeMoment} from './moment.mjs';
 import {elapsed,formatTime,formatPace} from './run.mjs';
@@ -26,6 +28,8 @@ export function DeveloperLab({onClose}:{onClose:()=>void}){
  const [run,setRun]=useState<Run|null>(null);
  const [now,setNow]=useState(Date.now());
  const [capture,setCapture]=useState(false);
+ const [studio,setStudio]=useState(false);
+ const [layout,setLayout]=useState<FrameLayout>({...DEFAULT_FRAME});
  const [busy,setBusy]=useState(false);
  const [status,setStatus]=useState('Listo para iniciar una prueba');
  const current=useRef<Run|null>(null),working=useRef(false),alive=useRef(true);
@@ -47,7 +51,7 @@ export function DeveloperLab({onClose}:{onClose:()=>void}){
  }
  async function reset(){
   const old=current.current;
-  assign(null);setCapture(false);
+  assign(null);setCapture(false);setStudio(false);setLayout({...DEFAULT_FRAME});
   if(old?.momentPhotos)await deletePair(old.momentPhotos);
   await cancelDevAlerts();
  }
@@ -90,7 +94,7 @@ export function DeveloperLab({onClose}:{onClose:()=>void}){
  <Action label="Simular recorrido GPS" disabled={busy} onPress={simulateRoute} kind="outline"/>
  {run?.momentStatus==='offered'&&<View style={s.surface}><Text style={s.h2}>Es tu momento.</Text><Action label="Capturar Raw Moment" disabled={busy} onPress={()=>setCapture(true)}/>{!run.momentSnoozed&&<Action label="Aplazar 3 min" disabled={busy} onPress={snooze} kind="outline"/>}<Action label="Simular caducidad" disabled={busy} onPress={expire} kind="outline"/></View>}
  {run?.momentStatus==='snoozed'&&<View style={s.surface}><Action label="Adelantar fin del aplazamiento" disabled={busy} onPress={()=>{const r=current.current;if(r){assign(advanceSnooze(r,Date.now()));void act(cancelDevAlerts);}}}/><Action label="Simular caducidad" disabled={busy} onPress={expire} kind="outline"/></View>}
- {run?.momentPhotos&&<><RawFrame pair={run.momentPhotos}/><Action label="Ver captura de prueba" disabled={busy} onPress={()=>setCapture(true)}/></>}
+ {run?.momentPhotos&&<><Action label={studio?'Cerrar Raw Studio de prueba':'Probar Raw Studio'} disabled={busy} kind="signal" onPress={()=>setStudio(v=>!v)}/>{studio?<StudioEditor photos={{back:photoUri(run.momentPhotos.back),front:photoUri(run.momentPhotos.front)}} layout={layout} metrics={{distanceM:7240,activeMs:2210000}} onChange={setLayout} disabled={busy}/>:<RawFrame pair={run.momentPhotos}/>}<Text style={s.muted}>Vista de prueba: estadísticas ficticias. Nada se publica ni se guarda en tu diario.</Text><Action label="Ver captura de prueba" disabled={busy} onPress={()=>setCapture(true)}/></>}
  <Action label="Reiniciar laboratorio" disabled={busy} onPress={()=>{void act(async()=>{await reset();setStatus('Pruebas reiniciadas');});}} kind="outline"/>
  <Action label="Salir del modo desarrollador" disabled={busy} onPress={close} kind="outline"/>
  <Text style={s.muted}>Las fotos de prueba se eliminan al reiniciar o salir. No publiques datos de simulación.</Text>
