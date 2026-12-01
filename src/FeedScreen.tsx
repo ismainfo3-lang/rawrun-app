@@ -9,7 +9,7 @@ import {DEFAULT_FRAME,normalizeFrame,type FrameLayout} from './studioLayout.mjs'
 import {photoUri} from './momentMedia';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {readState,updateState,subscribe,type Finished} from './session';
-import {formatTime,formatPace} from './run.mjs';
+import {formatTime} from './run.mjs';
 import {DAY,postPayload,photoPaths,isActivePost,type Audience} from './socialPayload.mjs';
 import {BUCKET,uploadPhoto,signPhoto} from './socialMedia';
 type Post=FrameLayout&{id:string;author_id:string;client_run_id:string;distance_m:number;active_seconds:number;audience:Audience;published_at:string};
@@ -39,12 +39,18 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
  const [editId,setEditId]=useState<string|null>(null),[editLayout,setEditLayout]=useState<FrameLayout>({...DEFAULT_FRAME});
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[now,setNow]=useState(Date.now());
  const lock=useRef(false),alive=useRef(true);
+ const layoutKey='rawrun.studio.v1.'+uid;
  useEffect(()=>{
   alive.current=true;
-  void AsyncStorage.getItem('rawrun.studio.v1.'+uid).then(value=>{if(value&&alive.current)setLayout(normalizeFrame(JSON.parse(value)));}).catch(()=>{});
   const unsub=subscribe(state=>{if(alive.current)setHistory(state.history);});
   void readState().then(state=>{if(alive.current)setHistory(state.history);}).catch(()=>{if(alive.current)setError('No se pudo leer el diario local.');});
-  void act(refresh);
+  void act(async()=>{
+   try {
+    const saved=await AsyncStorage.getItem(layoutKey);
+    if(saved&&alive.current)setLayout(normalizeFrame(JSON.parse(saved)));
+   } catch {}
+   if(alive.current)await refresh();
+  });
   const tick=setInterval(()=>setNow(Date.now()),1000);
   const sub=AppState.addEventListener('change',state=>{if(state==='active'&&alive.current&&!lock.current){setPosts([]);setArchive([]);void act(refresh);}});
   return()=>{alive.current=false;unsub();clearInterval(tick);sub.remove();onBusy(false);};
@@ -117,7 +123,7 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
     await checkedUser();
     const {error}=await client.from('raw_moments').insert({...payload,...frame});
     if(error&&error.code!=='23505')throw error;
-    await AsyncStorage.setItem('rawrun.studio.v1.'+uid,JSON.stringify(frame)).catch(()=>{});
+    await AsyncStorage.setItem(layoutKey,JSON.stringify(frame)).catch(()=>{});
     setSelected(null);await refresh();setSection('Amigos');setNotice('Raw Moment publicado.');
    });}}
   ]);
