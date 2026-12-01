@@ -33,7 +33,8 @@
         }
       ],
       "./plugins/withLocalNotificationsOnly",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-secure-store"
     ]
   }
 }

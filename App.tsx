@@ -15,11 +15,15 @@ import {askMomentNotifications,syncMomentNotification,onMomentTap} from './src/m
 import {MomentCapture,RawFrame} from './src/MomentCapture';
 import {deletePair} from './src/momentMedia';
 import {DeveloperLab} from './src/DeveloperLab';
+import {AccountScreen} from './src/AccountScreen';
+import {useAuthRefresh} from './src/backend';
 
 export default function App() {
   const [tab,setTab] = useState<Tab>('Hoy');
   const [captureOpen,setCaptureOpen]=useState(false);
   const [developerOpen,setDeveloperOpen]=useState(false);
+  const [accountOpen,setAccountOpen]=useState(false);
+  useAuthRefresh();
   const [detail,setDetail] = useState<Finished | null>(null);
   const [activityView,setActivityView] = useState<'Semana' | 'Diario'>('Semana');
   const [editProfile,setEditProfile] = useState(false);
@@ -261,10 +265,12 @@ export default function App() {
         <View style={s.profileHero}><View style={s.avatarLarge}><Text style={s.avatarBigText}>{profile.name.slice(0,1).toUpperCase()||'R'}</Text></View><Text style={s.h2}>{profile.name||'Tu nombre'}</Text><Text style={s.muted}>Perfil local · Solo tú puedes verlo</Text><Action label="Editar perfil" onPress={openProfile} kind="outline"/></View>
         <View style={s.statsRow}><Metric value={String(data.history.length)} label="CARRERAS"/><Metric value={(total/1000).toFixed(1)} unit="km" label="TOTAL"/><Metric value={formatPace(data.history.reduce((n,r)=>n+r.activeMs,0),total)} label="RITMO"/></View>
         <Pressable onPress={()=>{setActivityView('Diario');setTab('Actividad');}} style={s.surface}><View style={s.spread}><Text style={s.h2}>Mi diario</Text><Text style={s.arrow}>↗</Text></View><Text style={s.muted}>Recupera tus carreras y momentos.</Text></Pressable>
-        <View style={s.surface}><Text style={s.h2}>Privacidad</Text><Text style={s.muted}>Tus entrenamientos y tu perfil todavía se guardan en local. No se envían a ningún servidor.</Text></View>
+        <View style={s.surface}><Text style={s.micro}>RAW / ACCOUNT</Text><Text style={s.h2}>Tu cuenta RawRun.</Text><Text style={s.muted}>Crea tu identidad de corredor o entra con tu cuenta. Tu diario local permanece en este dispositivo.</Text><Action label="Cuenta e inicio de sesión" onPress={()=>setAccountOpen(true)} kind="signal"/></View>
+        <View style={s.surface}><Text style={s.h2}>Privacidad</Text><Text style={s.muted}>Tu diario y perfil local permanecen en este dispositivo. La cuenta online guarda únicamente los datos de acceso y el perfil que decidas crear. Tus carreras y fotos no se suben.</Text></View>
       </>}
     </ScrollView>
     <Nav active={tab} onChange={setTab}/>
+    {accountOpen&&<AccountScreen onClose={()=>setAccountOpen(false)}/>}
     {captureOpen&&run&&<MomentCapture key={run.id} run={run} onClose={()=>setCaptureOpen(false)} onSave={saveMoment} onRetake={reserveRetake}/>}
     <Modal visible={detail!==null} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setDetail(null)}>
       <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / RECAP</Text><Pressable onPress={()=>setDetail(null)} accessibilityRole="button" style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
