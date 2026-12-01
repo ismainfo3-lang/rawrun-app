@@ -8,6 +8,7 @@ import {lookupUsername,relationKind,otherRunner,type Friendship} from './friendR
 type Runner={id:string;username:string;display_name:string};
 type Profile=Runner&{adult_confirmed:boolean};
 const directoryCols='id,username,display_name';
+const profileCols=`${directoryCols},adult_confirmed` as const;
 const friendCols='id,requester_id,recipient_id,status,created_at';
 function errorText(e:unknown){
  const x=e as {code?:string;message?:string};
@@ -27,7 +28,7 @@ export function FriendsScreen({onClose}:{onClose:()=>void}){
  <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / FRIENDS</Text><Pressable disabled={busy} onPress={onClose} style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
  <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
  <Text style={s.display}>Tu gente.</Text><Text style={s.body}>Cada carrera, una conexión.</Text>
- {!loaded?<Text style={s.muted}>Comprobando cuenta…</Text>:!supabase||!session?<View style={s.empty}><Text style={s.h2}>Inicia sesión.</Text><Text style={s.muted}>Ve a Perfil > Cuenta e inicio de sesión para conectar con corredores.</Text></View>:<FriendsBody key={session.user.id} client={supabase} uid={session.user.id} onBusy={setBusy}/>}
+ {!loaded?<Text style={s.muted}>Comprobando cuenta…</Text>:!supabase||!session?<View style={s.empty}><Text style={s.h2}>Inicia sesión.</Text><Text style={s.muted}>Abre Cuenta e inicio de sesión desde Perfil para conectar con otros corredores.</Text></View>:<FriendsBody key={session.user.id} client={supabase} uid={session.user.id} onBusy={setBusy}/>}
  </ScrollView></SafeAreaView></Modal>;
 }
 function FriendsBody({client,uid,onBusy}:{client:SupabaseClient;uid:string;onBusy:(v:boolean)=>void}){
@@ -41,7 +42,7 @@ function FriendsBody({client,uid,onBusy}:{client:SupabaseClient;uid:string;onBus
  async function checkedUser(){const {data,error}=await client.auth.getUser();if(error||data.user?.id!==uid)throw Error('Sesión no disponible o modificada.');}
  async function refresh(){
   await checkedUser();
-  const {data:p,error:pe}=await client.from('profiles').select(directoryCols+',adult_confirmed').eq('id',uid).maybeSingle();
+  const {data:p,error:pe}=await client.from('profiles').select(profileCols).eq('id',uid).maybeSingle();
   if(pe)throw pe;
   const {data:own,error:oe}=await client.from('runner_directory').select(directoryCols).eq('id',uid).maybeSingle();
   if(oe)throw oe;
@@ -67,7 +68,7 @@ function FriendsBody({client,uid,onBusy}:{client:SupabaseClient;uid:string;onBus
   Alert.alert('Aparecer en Comunidad','Otros usuarios registrados con perfil adulto podrán consultar tu nombre visible y tu @usuario. Tu correo, carreras, ubicación y fotos siguen privados. ¿Quieres participar?',[
    {text:'Cancelar',style:'cancel'},{text:'Participar',onPress:()=>{if(alive.current)void act(async()=>{
     await checkedUser();
-    const {data:p,error:pe}=await client.from('profiles').select(directoryCols+',adult_confirmed').eq('id',uid).single();
+    const {data:p,error:pe}=await client.from('profiles').select(profileCols).eq('id',uid).single();
     if(pe||!p?.adult_confirmed)throw Error('Completa tu perfil online primero.');
     const {error}=await client.from('runner_directory').insert({id:uid,username:p.username,display_name:p.display_name});
     if(error&&error.code!=='23505')throw error;
