@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Run, RoutePoint } from './run.mjs';
-export type Finished = { id:string; startedAt:number; endedAt:number; activeMs:number; distanceM:number; route?:RoutePoint[] };
+import type { Run, RoutePoint, MomentPhotos } from './run.mjs';
+export type Finished = { id:string; startedAt:number; endedAt:number; activeMs:number; distanceM:number; route?:RoutePoint[]; momentPhotos?:MomentPhotos };
 export type Saved = { run:Run|null; history:Finished[]; checkpoint:number; localProfile?:{name:string;weeklyKm:number}; trackingMode?:'background'; trackingError?:string };
 const KEY='rawrun.local.v1';
 export const initial:Saved={run:null,history:[],checkpoint:0};

@@ -3,16 +3,21 @@ import { Alert, AppState, Modal, Pressable, SafeAreaView, ScrollView, StatusBar,
 import * as Location from 'expo-location';
 import { theme as t } from './src/theme';
 import { elapsed, formatPace, formatTime, pause, resume } from './src/run.mjs';
-import type { Run } from './src/run.mjs';
+import type { Run, MomentPhotos } from './src/run.mjs';
 import { Brand, FrameMark, Action, Section, Metric, WeekChart, Nav, RunCard, s } from './src/ui';
 import { weekSummary } from './src/activity.mjs';
 
 type Tab = 'Hoy' | 'Comunidad' | 'Correr' | 'Actividad' | 'Perfil';
 import { initial, readState, updateState, subscribe, type Saved, type Finished } from './src/session';
 import { startTracking, stopTracking, trackingStarted } from './src/tracking';
+import {advanceMoment,snoozeMoment,shortMoment,canCapture} from './src/moment.mjs';
+import {askMomentNotifications,syncMomentNotification,onMomentTap} from './src/momentNotifications';
+import {MomentCapture,RawFrame} from './src/MomentCapture';
+import {deletePair} from './src/momentMedia';
 
 export default function App() {
   const [tab,setTab] = useState<Tab>('Hoy');
+  const [captureOpen,setCaptureOpen]=useState(false);
   const [detail,setDetail] = useState<Finished | null>(null);
   const [activityView,setActivityView] = useState<'Semana' | 'Diario'>('Semana');
   const [editProfile,setEditProfile] = useState(false);
@@ -27,6 +32,9 @@ export default function App() {
   const run = data.run;
   const running = run != null && run.resumeAt !== null;
   const gps = running ? (data.trackingError ? 'GPS no disponible' : run.lastPoint && now-run.lastPoint.timestamp<30000 ? 'GPS conectado':'Buscando señal GPS…') : 'GPS en espera';
+  const momentKey=run? [run.id,run.resumeAt,run.momentStatus,run.momentSnoozeUntil].join(':'):'none';
+  useEffect(()=>{if(ready)void syncMomentNotification(run).catch(()=>{});},[ready,momentKey]);
+  useEffect(()=>{const sub=onMomentTap(()=>setTab('Correr'));return()=>sub.remove();},[]);
   async function mutate(fn:(s:Saved)=>Saved) {
     try {const next=await updateState(fn);setStorageError(false);return next;}
     catch(e){setStorageError(true);throw e;}
@@ -77,12 +85,12 @@ export default function App() {
           }else{
             await mutate(s=>{
               if(s.run?.resumeAt==null||s.run.id!==savedRun.id||s.run.resumeAt!==savedRun.resumeAt)return s;
-              const offered=s.run.momentStatus==='waiting'&&elapsed(s.run,stamp)>=s.run.momentAtMs;
-              if(!offered&&stamp-s.checkpoint<5000)return s;
-              return {...s,checkpoint:Math.max(s.checkpoint,stamp),run:offered?{...s.run,momentStatus:'offered'}:s.run};
+              const next=advanceMoment(s.run,stamp);
+              if(next===s.run&&stamp-s.checkpoint<5000)return s;
+              return {...s,checkpoint:Math.max(s.checkpoint,stamp),run:next};
             });
           }
-        }
+        }else if(saved.run){await mutate(s=>{if(!s.run||s.run.resumeAt!==null)return s;const next=advanceMoment(s.run,stamp);return next===s.run?s:{...s,run:next};});}
       }catch{setStorageError(true);}
     };
     let refreshing=false;
@@ -104,6 +112,7 @@ export default function App() {
       if(background.status!=='granted'){
         Alert.alert('Ubicación en segundo plano','Para registrar con la pantalla bloqueada, permite Siempre en Ajustes > RawRun > Localización. Puedes volver a intentarlo después.');return;
       }
+      await askMomentNotifications();
       const saved=await readState();
       if(saved.run?.resumeAt!=null)return;
       if(await trackingStarted())await stopTracking();
@@ -115,6 +124,7 @@ export default function App() {
       startedId=next.id;
       await mutate(s=>({...s,run:next,checkpoint:stamp,trackingMode:'background',trackingError:undefined}));
       await startTracking();
+      void syncMomentNotification(next).catch(()=>{});
       setNow(stamp);setTab('Correr');
     }catch{
       if(startedId){
@@ -129,7 +139,8 @@ export default function App() {
     operation.current=true;setBusy(true);
     try{
       const stamp=Date.now();
-      await mutate(s=>s.run?{...s,run:pause(s.run,stamp),checkpoint:stamp}:s);
+      await mutate(s=>s.run?{...s,run:pause(advanceMoment(s.run,stamp),stamp),checkpoint:stamp}:s);
+      void syncMomentNotification(null).catch(()=>{});
       setNow(stamp);
       await stopTracking();
       return true;
@@ -138,6 +149,11 @@ export default function App() {
   }
   async function finish(){
     if(!await stop())return;
+    const saved=await readState().catch(()=>null);
+    if(!saved?.run)return;
+    if(saved.run.activeMs<600000&&saved.run.momentStatus==='waiting'){
+      Alert.alert('Tu último instante','¿Quieres capturar un Raw Moment antes de guardar?',[{text:'Cancelar',style:'cancel'},{text:'Guardar sin foto',onPress:()=>{void saveFinished();}},{text:'Hacer fotos',onPress:()=>{void mutate(s=>s.run?{...s,run:shortMoment(s.run,Date.now())}:s).then(()=>setCaptureOpen(true)).catch(()=>Alert.alert('No se pudo abrir la captura'));}}]);return;
+    }
     Alert.alert('Finalizar carrera','Se guardará en este dispositivo.',[
       {text:'Cancelar',style:'cancel'},
       {text:'Guardar',onPress:()=>{void saveFinished();}}
@@ -151,13 +167,32 @@ export default function App() {
       await mutate(s=>{
         if(!s.run||s.run.resumeAt!==null)return s;
         const stamp=Date.now(),r=s.run;
-        finished={id:r.id,startedAt:r.startedAt,endedAt:stamp,activeMs:r.activeMs,distanceM:r.distanceM,route:r.route??[]};
+        finished={id:r.id,startedAt:r.startedAt,endedAt:stamp,activeMs:r.activeMs,distanceM:r.distanceM,route:r.route??[],momentPhotos:r.momentPhotos};
         return {...s,run:null,checkpoint:stamp,history:[finished,...s.history],trackingError:undefined};
       });
       if(finished){setDetail(finished);setActivityView('Diario');setTab('Actividad');}
     }catch{Alert.alert('No se pudo guardar','La carrera sigue disponible para volver a intentarlo.');}
     finally{operation.current=false;setBusy(false);}
   }
+  async function saveMoment(pair:MomentPhotos,replacing:boolean){
+    let accepted=false,old:MomentPhotos|undefined;
+    await mutate(s=>{
+      if(!s.run||s.run.id!==run?.id||!canCapture(s.run,Date.now(),replacing))return s;
+      old=s.run.momentPhotos;accepted=true;
+      return {...s,run:{...s.run,momentStatus:'captured',momentPhotos:pair,momentReplaced:replacing||s.run.momentReplaced}};
+    });
+    if(accepted&&old)await deletePair(old);
+    return accepted;
+  }
+  async function reserveRetake(){
+    let accepted=false;
+    await mutate(s=>{
+      if(!s.run||s.run.id!==run?.id||s.run.momentStatus!=='captured'||s.run.momentRetakes||Date.now()>=(s.run.momentDeadline??0))return s;
+      accepted=true;return {...s,run:{...s.run,momentRetakes:1}};
+    });
+    return accepted;
+  }
+  function skipMoment(){void mutate(s=>s.run&&(s.run.momentStatus==='offered'||s.run.momentStatus==='snoozed')?{...s,run:{...s.run,momentStatus:'skipped'}}:s).catch(()=>Alert.alert('No se pudo guardar'));}
   const time=run?elapsed(run,now):0;
   const meters=run?.distanceM??0;
   const total=data.history.reduce((sum,r)=>sum+r.distanceM,0);
@@ -197,8 +232,10 @@ export default function App() {
       {tab==='Correr'&&<>
         <View style={s.spread}><View style={s.heading}><Text style={s.micro}>03 / EN MOVIMIENTO</Text><Text style={s.display}>Correr.</Text></View><View style={s.status}><View style={[s.dot,{backgroundColor:running&&gps==='GPS conectado'?'#557C38':t.mist}]}/><Text style={s.micro}>{gps==='GPS conectado'?'GPS OK':running?'GPS…':'GPS'}</Text></View></View>
         <View style={s.runPanel}><View style={s.spread}><Text style={s.lightMicro}>{running?'EN CURSO':run?'EN PAUSA':'LISTO PARA SALIR'}</Text><FrameMark size={30} color={t.signal}/></View><Text adjustsFontSizeToFit numberOfLines={1} style={s.timer}>{formatTime(time)}</Text><Text style={s.lightMicro}>TIEMPO ACTIVO</Text><View style={s.darkDivider}/><Text style={s.distance}>{(meters/1000).toFixed(2)}<Text style={s.distanceUnit}> km</Text></Text><Text style={s.lightMicro}>DISTANCIA</Text><View style={s.darkDivider}/><View style={s.spread}><Text style={s.lightMicro}>RITMO MEDIO</Text><Text style={s.pace}>{formatPace(time,meters)} <Text style={s.lightMicro}>/ KM</Text></Text></View></View>
-        <View style={s.surface}><View style={s.spread}><Text style={s.label}>Raw Moment</Text><FrameMark size={24} color={t.ink}/></View><View style={s.timeline}><View style={[s.timelineFill,{width:`${Math.min(100,time/600000*100)}%`}]}/><View style={s.timelineMarker}/></View><Text style={s.muted}>{run?.momentStatus==='skipped'?'Omitido en esta carrera.':run?.momentStatus==='offered'?'Tu momento ha llegado.': 'A partir de 10 minutos activos puede aparecer tu momento.'}</Text></View>
-        {run?.momentStatus==='offered'&&<View style={s.signalSurface}><Text style={s.h2}>Es tu momento.</Text><Text style={s.body}>La cámara aún no está habilitada. Puedes continuar sin foto.</Text><Action label="Continuar sin foto" onPress={()=>{void mutate(v=>v.run?{...v,run:{...v.run,momentStatus:'skipped'},checkpoint:Date.now()}:v).catch(()=>Alert.alert('No se pudo guardar'));}}/></View>}
+        <View style={s.surface}><View style={s.spread}><Text style={s.label}>Raw Moment</Text><FrameMark size={24} color={t.ink}/></View><View style={s.timeline}><View style={[s.timelineFill,{width:`${Math.min(100,time/600000*100)}%`}]}/><View style={s.timelineMarker}/></View><Text style={s.muted}>{run?.momentStatus==='captured'?'Tu Raw Moment está guardado.':run?.momentStatus==='expired'?'La ventana de captura ha terminado.':run?.momentStatus==='snoozed'?'Aviso aplazado.':run?.momentStatus==='skipped'?'Omitido en esta carrera.':run?.momentStatus==='offered'?'Tu momento ha llegado.': 'A partir de 10 minutos activos puede aparecer tu momento.'}</Text></View>
+        {run?.momentStatus==='offered'&&<View style={s.signalSurface}><Text style={s.h2}>Es tu momento.</Text><Text style={s.body}>Detente en un lugar seguro. Tienes {Math.max(0,Math.ceil(((run.momentDeadline??now)-now)/1000))} segundos.</Text><Action label="Capturar Raw Moment" onPress={()=>setCaptureOpen(true)}/>{!run.momentShort&&!run.momentSnoozed&&(run.momentDeadline??0)-now>180000&&<Action label="Aplazar 3 min" kind="outline" onPress={()=>{void mutate(v=>v.run?{...v,run:snoozeMoment(v.run,Date.now())}:v).catch(()=>Alert.alert('No se pudo aplazar'));}}/>}<Action label="Continuar sin foto" kind="outline" onPress={skipMoment}/></View>}
+        {run?.momentStatus==='snoozed'&&<Action label="Omitir momento" kind="outline" onPress={skipMoment}/>}
+        {run?.momentPhotos&&<Pressable onPress={()=>setCaptureOpen(true)}><RawFrame pair={run.momentPhotos}/></Pressable>}
         {running?<Action label="Pausar carrera" onPress={()=>{void stop();}} disabled={busy} kind="signal"/>:<Action label={busy?'Comprobando GPS…':run?'Reanudar carrera':'Iniciar carrera'} onPress={startOrResume} disabled={!ready||busy} kind="signal"/>}
         {run&&<Action label="Finalizar y guardar" onPress={()=>{void finish();}} disabled={busy} kind="outline"/>}
         <Text style={s.muted}>{data.trackingError?data.trackingError+" · ":""}GPS en segundo plano habilitado para pruebas. No fuerces el cierre de la app durante una carrera.</Text>
@@ -224,9 +261,10 @@ export default function App() {
       </>}
     </ScrollView>
     <Nav active={tab} onChange={setTab}/>
+    {captureOpen&&run&&<MomentCapture key={run.id} run={run} onClose={()=>setCaptureOpen(false)} onSave={saveMoment} onRetake={reserveRetake}/>}
     <Modal visible={detail!==null} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setDetail(null)}>
       <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / RECAP</Text><Pressable onPress={()=>setDetail(null)} accessibilityRole="button" style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
-      {detail&&<ScrollView contentContainerStyle={s.content}><Text style={s.display}>Tu carrera.</Text><Text style={s.body}>{new Date(detail.startedAt).toLocaleString('es-ES')}</Text><View style={s.feature}><View style={s.spread}><Text style={s.lightMicro}>CARRERA GUARDADA</Text><FrameMark size={38} color={t.signal}/></View><Text style={s.distance}>{(detail.distanceM/1000).toFixed(2)} km</Text><View style={s.darkDivider}/><Text style={s.pace}>{formatTime(detail.activeMs)}</Text><Text style={s.lightMicro}>TIEMPO ACTIVO</Text><Text style={s.pace}>{formatPace(detail.activeMs,detail.distanceM)} /km</Text></View><View style={s.empty}><FrameMark size={48} color={t.mist}/><Text style={s.h2}>Un momento para recordar</Text><Text style={s.muted}>La captura y publicación de fotos llegarán cuando la cámara y las cuentas estén integradas.</Text></View><Action label="Hecho" onPress={()=>setDetail(null)} kind="signal"/></ScrollView>}</SafeAreaView>
+      {detail&&<ScrollView contentContainerStyle={s.content}><Text style={s.display}>Tu carrera.</Text><Text style={s.body}>{new Date(detail.startedAt).toLocaleString('es-ES')}</Text><View style={s.feature}><View style={s.spread}><Text style={s.lightMicro}>CARRERA GUARDADA</Text><FrameMark size={38} color={t.signal}/></View><Text style={s.distance}>{(detail.distanceM/1000).toFixed(2)} km</Text><View style={s.darkDivider}/><Text style={s.pace}>{formatTime(detail.activeMs)}</Text><Text style={s.lightMicro}>TIEMPO ACTIVO</Text><Text style={s.pace}>{formatPace(detail.activeMs,detail.distanceM)} /km</Text></View>{detail.momentPhotos?<RawFrame pair={detail.momentPhotos}/>:<View style={s.empty}><FrameMark size={48} color={t.mist}/><Text style={s.h2}>Una carrera, un recuerdo.</Text><Text style={s.muted}>Esta carrera no tiene fotos.</Text></View>}<Action label="Hecho" onPress={()=>setDetail(null)} kind="signal"/></ScrollView>}</SafeAreaView>
     </Modal>
     <Modal visible={editProfile} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setEditProfile(false)}><SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>MI PERFIL</Text><Pressable accessibilityRole="button" onPress={()=>setEditProfile(false)} style={s.close}><Text style={s.label}>Cancelar</Text></Pressable></View><ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"><Text style={s.display}>Tu espacio.</Text><Text style={s.label}>Nombre</Text><TextInput style={s.input} value={nameDraft} onChangeText={setNameDraft} placeholder="Tu nombre" placeholderTextColor={t.mist} maxLength={60}/><Text style={s.label}>Objetivo semanal (km)</Text><TextInput style={s.input} value={goalDraft} onChangeText={setGoalDraft} keyboardType="decimal-pad" maxLength={6}/><Action label="Guardar" onPress={saveProfile} kind="signal"/></ScrollView></SafeAreaView></Modal>
   </SafeAreaView>;

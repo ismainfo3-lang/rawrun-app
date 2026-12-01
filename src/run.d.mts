@@ -1,6 +1,7 @@
 export type Point = { latitude: number; longitude: number; accuracy: number | null; timestamp: number };
 export type RoutePoint = Point & { breakBefore?: boolean };
-export type Run = { id: string; startedAt: number; activeMs: number; resumeAt: number | null; distanceM: number; lastPoint: Point | null; route?: RoutePoint[]; momentAtMs: number; momentStatus: 'waiting' | 'offered' | 'skipped' };
+export type MomentPhotos = {back:string;front:string;capturedAt:number};
+export type Run = { id: string; startedAt: number; activeMs: number; resumeAt: number | null; distanceM: number; lastPoint: Point | null; route?: RoutePoint[]; momentAtMs: number; momentStatus: 'waiting' | 'offered' | 'skipped' | 'snoozed' | 'expired' | 'captured'; momentOfferedAt?:number; momentDeadline?:number; momentSnoozed?:boolean; momentSnoozeUntil?:number; momentShort?:boolean; momentPhotos?:MomentPhotos; momentRetakes?:number; momentReplaced?:boolean };
 export function elapsed(run: Run, now: number): number;
 export function pause(run: Run, now: number): Run;
 export function resume(run: Run, now: number): Run;

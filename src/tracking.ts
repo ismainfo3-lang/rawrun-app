@@ -1,6 +1,7 @@
 import * as TaskManager from 'expo-task-manager';
 import * as Location from 'expo-location';
-import { addPoint,elapsed,pause } from './run.mjs';
+import { addPoint,pause } from './run.mjs';
+import {advanceMoment} from './moment.mjs';
 import { updateState } from './session';
 const TASK='rawrun-active-location-v1';
 TaskManager.defineTask<{locations:Location.LocationObject[]}>(TASK,async({data,error})=>{
@@ -20,7 +21,7 @@ TaskManager.defineTask<{locations:Location.LocationObject[]}>(TASK,async({data,e
     const last=locations[locations.length-1].timestamp;
     if(last<r.resumeAt!)return s;
     const stamp=Math.min(Date.now(),last);
-    if(r.momentStatus==='waiting'&&elapsed(r,stamp)>=r.momentAtMs)r={...r,momentStatus:'offered'};
+    r=advanceMoment(r,Date.now());
     return {...s,run:r,checkpoint:Math.max(s.checkpoint,stamp)};
   });
 });
