@@ -17,6 +17,7 @@ import {deletePair} from './src/momentMedia';
 import {DeveloperLab} from './src/DeveloperLab';
 import {AccountScreen} from './src/AccountScreen';
 import {BackupScreen} from './src/BackupScreen';
+import {FriendsScreen} from './src/FriendsScreen';
 import {useAuthRefresh} from './src/backend';
 
 export default function App() {
@@ -25,6 +26,7 @@ export default function App() {
   const [developerOpen,setDeveloperOpen]=useState(false);
   const [accountOpen,setAccountOpen]=useState(false);
   const [backupOpen,setBackupOpen]=useState(false);
+  const [friendsOpen,setFriendsOpen]=useState(false);
   useAuthRefresh();
   const [detail,setDetail] = useState<Finished | null>(null);
   const [activityView,setActivityView] = useState<'Semana' | 'Diario'>('Semana');
@@ -236,7 +238,8 @@ export default function App() {
       {tab==='Comunidad'&&<>
         <View style={s.heading}><Text style={s.micro}>02 / RUN TOGETHER</Text><Text style={s.display}>Comunidad.</Text><Text style={s.body}>Cada persona, una perspectiva.</Text></View>
         <View style={s.feature}><View style={s.spread}><Text style={s.lightMicro}>RAW MOMENTS</Text><FrameMark size={28} color={t.signal}/></View><View style={s.duo}><View style={s.photoPlaceholder}><FrameMark size={54} color={t.signal}/><Text style={s.lightMicro}>01 / ENTORNO</Text></View><View style={s.photoPlaceholder2}><Text style={s.photoIndex}>02</Text><Text style={s.lightMicro}>TU PERSPECTIVA</Text></View></View><Text style={s.featureTitle}>Una carrera. Dos miradas.</Text><Text style={s.featureSub}>Tu momento en color, con tus kilómetros y tu historia.</Text></View>
-        <View style={s.empty}><Text style={s.h2}>Aún no hay publicaciones</Text><Text style={s.muted}>El feed social se activará cuando conectemos las cuentas y la privacidad de las fotos. No mostramos corredores ni publicaciones inventadas.</Text></View>
+        <View style={s.surface}><Text style={s.micro}>RAW / FRIENDS</Text><Text style={s.h2}>Corre con tu gente.</Text><Text style={s.muted}>Busca corredores por su usuario, envía solicitudes y acepta a tus amigos.</Text><Action label="Amigos y solicitudes" kind="signal" onPress={()=>setFriendsOpen(true)}/></View>
+        <View style={s.empty}><Text style={s.h2}>Aún no hay publicaciones</Text><Text style={s.muted}>Las publicaciones y las fotos se activarán en la siguiente fase.</Text></View>
       </>}
       {tab==='Correr'&&<>
         <View style={s.spread}><View style={s.heading}><Text style={s.micro}>03 / EN MOVIMIENTO</Text><Text style={s.display}>Correr.</Text></View><View style={s.status}><View style={[s.dot,{backgroundColor:running&&gps==='GPS conectado'?'#557C38':t.mist}]}/><Text style={s.micro}>{gps==='GPS conectado'?'GPS OK':running?'GPS…':'GPS'}</Text></View></View>
@@ -275,6 +278,7 @@ export default function App() {
     <Nav active={tab} onChange={setTab}/>
     {accountOpen&&<AccountScreen onClose={()=>setAccountOpen(false)}/>}
     {backupOpen&&<BackupScreen onClose={()=>setBackupOpen(false)}/>}
+    {friendsOpen&&<FriendsScreen onClose={()=>setFriendsOpen(false)}/>}
     {captureOpen&&run&&<MomentCapture key={run.id} run={run} onClose={()=>setCaptureOpen(false)} onSave={saveMoment} onRetake={reserveRetake}/>}
     <Modal visible={detail!==null} animationType="slide" presentationStyle="pageSheet" onRequestClose={()=>setDetail(null)}>
       <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / RECAP</Text><Pressable onPress={()=>setDetail(null)} accessibilityRole="button" style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
