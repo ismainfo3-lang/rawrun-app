@@ -14,10 +14,12 @@ import {advanceMoment,snoozeMoment,shortMoment,canCapture} from './src/moment.mj
 import {askMomentNotifications,syncMomentNotification,onMomentTap} from './src/momentNotifications';
 import {MomentCapture,RawFrame} from './src/MomentCapture';
 import {deletePair} from './src/momentMedia';
+import {DeveloperLab} from './src/DeveloperLab';
 
 export default function App() {
   const [tab,setTab] = useState<Tab>('Hoy');
   const [captureOpen,setCaptureOpen]=useState(false);
+  const [developerOpen,setDeveloperOpen]=useState(false);
   const [detail,setDetail] = useState<Finished | null>(null);
   const [activityView,setActivityView] = useState<'Semana' | 'Diario'>('Semana');
   const [editProfile,setEditProfile] = useState(false);
@@ -204,6 +206,7 @@ export default function App() {
   function openProfile(){setNameDraft(profile.name);setGoalDraft(String(profile.weeklyKm));setEditProfile(true);}
   function saveProfile(){const goal=Number(goalDraft.replace(',','.'));if(!Number.isFinite(goal)||goal<1||goal>300){Alert.alert('Objetivo semanal','Introduce un objetivo entre 1 y 300 km.');return;}void mutate(s=>({...s,localProfile:{name:nameDraft.trim().slice(0,60),weeklyKm:goal}})).then(()=>setEditProfile(false)).catch(()=>Alert.alert('No se pudo guardar el perfil'));}
 
+  if(__DEV__&&developerOpen&&!run)return <DeveloperLab onClose={()=>setDeveloperOpen(false)}/>;
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="dark-content"/>
     <View style={s.header}><Brand/><View style={s.headerRight}><Text style={s.micro}>{new Date(now).toLocaleDateString('es-ES',{day:'2-digit',month:'short'}).toUpperCase()}</Text><Pressable accessibilityRole="button" accessibilityLabel="Mi perfil" onPress={()=>setTab('Perfil')} style={s.avatarSmall}><Text style={s.avatarText}>{profile.name.slice(0,1).toUpperCase()||'R'}</Text></Pressable></View></View>
@@ -254,6 +257,7 @@ export default function App() {
       </>}
       {tab==='Perfil'&&<>
         <View style={s.heading}><Text style={s.micro}>05 / TU ESPACIO</Text><Text style={s.display}>Perfil.</Text></View>
+        {__DEV__&&<Pressable accessibilityRole="button" accessibilityLabel="Abrir modo desarrollador" onLongPress={()=>{if(!ready||busy||run){Alert.alert('Modo desarrollador','Finaliza y guarda cualquier carrera real antes de iniciar una prueba.');return;}setDeveloperOpen(true);}} delayLongPress={900} style={{paddingVertical:12}}><Text style={s.micro}>RAWRUN / DEV BUILD · Mantén pulsado</Text></Pressable>}
         <View style={s.profileHero}><View style={s.avatarLarge}><Text style={s.avatarBigText}>{profile.name.slice(0,1).toUpperCase()||'R'}</Text></View><Text style={s.h2}>{profile.name||'Tu nombre'}</Text><Text style={s.muted}>Perfil local · Solo tú puedes verlo</Text><Action label="Editar perfil" onPress={openProfile} kind="outline"/></View>
         <View style={s.statsRow}><Metric value={String(data.history.length)} label="CARRERAS"/><Metric value={(total/1000).toFixed(1)} unit="km" label="TOTAL"/><Metric value={formatPace(data.history.reduce((n,r)=>n+r.activeMs,0),total)} label="RITMO"/></View>
         <Pressable onPress={()=>{setActivityView('Diario');setTab('Actividad');}} style={s.surface}><View style={s.spread}><Text style={s.h2}>Mi diario</Text><Text style={s.arrow}>↗</Text></View><Text style={s.muted}>Recupera tus carreras y momentos.</Text></Pressable>
