@@ -2,14 +2,15 @@ import {register as activity} from './qaCases/activity.mjs';
 import {register as authValidation} from './qaCases/authValidation.mjs';
 import {register as backupPayload} from './qaCases/backupPayload.mjs';
 import {register as devSimulation} from './qaCases/devSimulation.mjs';
+import {register as engagementRules} from './qaCases/engagementRules.mjs';
 import {register as friendRules} from './qaCases/friendRules.mjs';
 import {register as moment} from './qaCases/moment.mjs';
 import {register as rawStudio} from './qaCases/rawStudio.mjs';
 import {register as route} from './qaCases/route.mjs';
 import {register as run} from './qaCases/run.mjs';
 import {register as socialPayload} from './qaCases/socialPayload.mjs';
-export const suiteNames=Object.freeze(["activity","authValidation","backupPayload","devSimulation","friendRules","moment","rawStudio","route","run","socialPayload"]);
-const suites=[activity,authValidation,backupPayload,devSimulation,friendRules,moment,rawStudio,route,run,socialPayload];
+export const suiteNames=Object.freeze(["activity","authValidation","backupPayload","devSimulation","engagementRules","friendRules","moment","rawStudio","route","run","socialPayload"]);
+const suites=[activity,authValidation,backupPayload,devSimulation,engagementRules,friendRules,moment,rawStudio,route,run,socialPayload];
 function same(a,b){
  if(Object.is(a,b))return true;
  if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false;

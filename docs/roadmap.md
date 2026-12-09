@@ -11,6 +11,6 @@ Recap, clubs and premium are later milestones. No paid services without owner ap
 ## Secuencia de entrega actual
 
 - Estabilidad y AUTO QA. Ejecutar regresiones portables y separar los resultados de la validación física. El feed firma fotos privadas por lotes de vigencia equivalente.
-- Interacciones. Implementar fuego y comentarios con políticas heredadas de la visibilidad de cada publicación.
+- Interacciones. Fuego y comentarios implementados con políticas heredadas de la visibilidad de cada publicación. Pendiente validar la interfaz y añadir avisos de interacciones.
 - Moderación y experiencia de feed. Añadir reportes, bloqueo, paginación y pruebas de interfaz antes de ampliar la beta.
 - Raw Studio. Probar visualmente las ocho orientaciones con iOS y añadir encuadre con desplazamiento y zoom conservando los diseños existentes.

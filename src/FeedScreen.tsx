@@ -2,6 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {Alert,AppState,Modal,Pressable,SafeAreaView,ScrollView,Text,View} from 'react-native';
 import type {Session,SupabaseClient} from '@supabase/supabase-js';
 import {supabase} from './backend';
+import {PostEngagement} from './PostEngagement';
+import {fetchEngagement,type Engagement} from './socialEngagement';
 import {Action,s,FrameMark} from './ui';
 import {theme as t} from './theme';
 import {StudioFrame,StudioEditor} from './RawStudio';
@@ -14,7 +16,7 @@ import {DAY,postPayload,photoPaths,isActivePost,type Audience} from './socialPay
 import {BUCKET,uploadPhoto,signPostPhotos} from './socialMedia';
 type Post=FrameLayout&{id:string;author_id:string;client_run_id:string;distance_m:number;active_seconds:number;audience:Audience;published_at:string};
 type Runner={id:string;username:string;display_name:string};
-type Card=Post&{author?:Runner;back?:string|null;front?:string|null};
+type Card=Post&{author?:Runner;back?:string|null;front?:string|null;engagement?:Engagement};
 const cols='id,author_id,client_run_id,distance_m,active_seconds,audience,published_at,frame_style,frame_primary,frame_ratio,frame_corner,frame_fit,frame_stats';
 export function FeedScreen({onClose}:{onClose:()=>void}){
  const [session,setSession]=useState<Session|null>(null),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false);
@@ -77,8 +79,11 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
    for(const runner of (d??[]) as Runner[])people[runner.id]=runner;
   }
   if(!alive.current)return;
-  const signed=await signPostPhotos(client,all,uid);
-  const cards:Card[]=all.map(p=>({...p,author:people[p.author_id],...signed.get(p.id)}));
+  const [signed,engagement]=await Promise.all([
+   signPostPhotos(client,all,uid),
+   fetchEngagement(client,all.map(p=>p.id)).catch(()=>null),
+  ]);
+  const cards:Card[]=all.map(p=>({...p,author:people[p.author_id],...signed.get(p.id),engagement:engagement?.get(p.id)}));
   if(alive.current){setPosts(cards.filter(p=>isActivePost(p,Date.now())));setArchive(cards.filter(p=>p.author_id===uid));setFriendIds(friends);setJoined(true);setLoaded(true);}
  }
  async function act(work:()=>Promise<void>){
@@ -174,6 +179,7 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
  <View style={s.spread}><View style={{flex:1}}><Text style={s.label}>{p.author?.display_name??'Corredor'}</Text><Text style={s.muted}>{p.author?'@'+p.author.username:''}</Text></View><Text style={s.micro}>{isActivePost(p,now)?p.audience==='friends'?'AMIGOS':'COMUNIDAD':'ARCHIVADO'}</Text></View>
  {editId===p.id&&p.author_id===uid?<><StudioEditor photos={{back:p.back,front:p.front}} layout={editLayout} metrics={{distanceM:p.distance_m,activeMs:p.active_seconds*1000}} onChange={setEditLayout} disabled={busy}/><Action label="Guardar diseño" disabled={busy} onPress={()=>saveDesign(p)} kind="signal"/><Action label="Cancelar edición" disabled={busy} kind="outline" onPress={()=>setEditId(null)}/></>:<StudioFrame photos={{back:p.back,front:p.front}} layout={normalizeFrame(p)} metrics={{distanceM:p.distance_m,activeMs:p.active_seconds*1000}}/>}
  <Text style={s.micro}>{new Date(p.published_at).toLocaleString('es-ES')}</Text>
+ {p.engagement&&<PostEngagement client={client} uid={uid} summary={p.engagement} active={isActivePost(p,now)} disabled={busy}/>}
  {p.author_id===uid&&<>{editId!==p.id&&<Action label="Editar diseño" disabled={busy} kind="outline" onPress={()=>{setEditId(p.id);setEditLayout(normalizeFrame(p));}}/>}{history.some(r=>r.id===p.client_run_id&&r.backupOwner===uid&&r.momentPhotos)&&<Action label="Corregir orientación de fotos" disabled={busy} kind="outline" onPress={()=>repair(p)}/>}<Action label="Retirar publicación" disabled={busy} onPress={()=>remove(p)} kind="outline"/></>}
  </View>)}
  <Text style={s.muted}>Las imágenes usan enlaces temporales. Si no cargan, actualiza. En Amigos se incluyen tus propias publicaciones; Explorar muestra las de audiencia Comunidad.</Text>
