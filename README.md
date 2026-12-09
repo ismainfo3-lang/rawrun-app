@@ -1,22 +1,23 @@
 # RawRun — RAW / FRAME
-New independent mobile app. Initial version 0.1.0 is a **local development milestone**, not a beta or App Store build.
 
-## Implemented in source
-Spanish interface, centralized design tokens, foreground GPS distance, active-time timer, pause/resume, local persistence and recovery, local history, and a prototype Raw Moment eligibility signal. No sample social accounts or fabricated running results. Leaving the foreground pauses the run intentionally until native background tracking is implemented.
+RawRun registra carreras y convierte cada Raw Moment en un recuerdo de dos fotografías. La aplicación está en desarrollo para iPhone.
 
-## Run on a Mac
-Use Node 22 LTS (SDK 54 needs Node 20.19.4 or newer), Xcode and CocoaPods.
+## Estado actual
+
+El registro local funciona con GPS en primer y segundo plano, pausa, recuperación e historial. La aplicación incluye Raw Moment, doble cámara, notificaciones locales, autenticación, copias privadas, amistades, feed y Raw Studio con Stack y Magazine. El backend usa Supabase con acceso por cuenta, políticas RLS y almacenamiento privado de fotografías.
+
+La hoja de ruta está en [docs/roadmap.md](docs/roadmap.md) y el estado de cada entrega en [docs/progress.md](docs/progress.md).
+
+## Desarrollo
+
+Usa Node 22 LTS, Xcode y CocoaPods. Configura `.env.local` con las dos variables de cliente de `.env.example`.
+
 ```sh
-npm install
-npm test
-npm run typecheck
-npx expo install --check
+npm ci
+npm run qa
 npm run ios
 ```
-For a physical iPhone, connect it, enable Developer Mode and select your Personal Team for signing if Xcode asks. After the first build use npm start. Keep package-lock.json under version control once generated.
 
-## Backend
-The new Supabase project has private profiles and runs with owner-only RLS. The client does not yet authenticate or synchronize. See docs/backend.md. Never use the old backend or put secrets in Git.
+Para compilar en un iPhone, activa el modo desarrollador y conserva el equipo de firma y el identificador de instalación. Para cambios de JavaScript, inicia Metro con `npm start` y abre la instalación de desarrollo existente.
 
-## Status
-Camera, notification delivery, background GPS, true offline sync, authentication, friends, social feed, moderation, photo archive, sharing, streaks, challenges and English localization remain to be implemented and tested. Native compilation and on-device GPS accuracy not yet verified.
+En una compilación de desarrollo, mantén pulsado **RAWRUN / DEV BUILD** en Perfil para abrir Developer Lab. AUTO QA ejecuta las mismas pruebas portables que el repositorio. [Documentación de QA](docs/qa-autonomous.md)

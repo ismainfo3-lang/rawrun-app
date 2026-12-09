@@ -7,7 +7,7 @@ import {MomentCapture,RawFrame} from './MomentCapture';
 import {deletePair,photoUri} from './momentMedia';
 import {StudioEditor} from './RawStudio';
 import {DEFAULT_FRAME,type FrameLayout} from './studioLayout.mjs';
-import {runQaSuite,type QaResult} from './qaSuite.mjs';
+import {runQaReport,type QaReport} from './qaSuite.mjs';
 import {makeSimulation,tickSimulation,sampleRoute,expireSimulation,advanceSnooze} from './devSimulation.mjs';
 import {canCapture,snoozeMoment} from './moment.mjs';
 import {elapsed,formatTime,formatPace} from './run.mjs';
@@ -27,9 +27,9 @@ async function scheduleDevAlert(id:string,due:number){
 }
 export function DeveloperLab({onClose}:{onClose:()=>void}){
  const [run,setRun]=useState<Run|null>(null);
- const [qa,setQa]=useState<QaResult[]>([]);
+ const [qa,setQa]=useState<QaReport|null>(null);
  const [showQa,setShowQa]=useState(false);
- useEffect(()=>{if(__DEV__)setQa(runQaSuite());},[]);
+ useEffect(()=>{if(__DEV__)setQa(runQaReport());},[]);
  const [now,setNow]=useState(Date.now());
  const [capture,setCapture]=useState(false);
  const [studio,setStudio]=useState(false);
@@ -92,7 +92,21 @@ export function DeveloperLab({onClose}:{onClose:()=>void}){
  <ScrollView contentContainerStyle={s.content}>
  <Text style={s.micro}>RAW / LAB · ENTORNO AISLADO</Text><Text style={s.display}>Laboratorio.</Text><Text style={s.body}>Prueba RawRun desde casa. No usa tu ubicación ni modifica carreras, estadísticas o Supabase.</Text>
  <View style={s.signalSurface}><Text style={s.label}>{status}</Text>{run&&<><Text style={s.micro}>{run.momentStatus.toUpperCase()} · {remaining}s</Text><View style={s.statsRow}><Metric value={formatTime(elapsed(run,now))} label="TIEMPO"/><Metric value={(run.distanceM/1000).toFixed(2)} label="KM SIM."/><Metric value={formatPace(elapsed(run,now),run.distanceM)} label="RITMO"/></View></> }</View>
- <View style={s.surface}><Text style={s.micro}>RAW / QA · AUTOMÁTICO</Text><Text style={s.h2}>{qa.length?qa.filter(r=>r.passed).length+'/'+qa.length+' pruebas superadas':'Ejecutando pruebas…'}</Text><Text style={s.muted}>Mismas pruebas de lógica que en el repositorio. Sin GPS real, cámaras, cuentas, llamadas a Supabase ni escritura de datos.</Text><Action label="Repetir todas las pruebas" disabled={busy} onPress={()=>setQa(runQaSuite())} kind="signal"/><Action label={showQa?'Ocultar informe':'Ver informe automático'} onPress={()=>setShowQa(x=>!x)} kind="outline"/>{showQa&&qa.map((r,i)=><View key={r.group+'-'+i}><Text style={r.passed?s.label:s.error}>{r.passed?'PASS':'FAIL'} · {r.group}</Text><Text style={s.muted}>{r.name}{r.error?' — '+r.error:''}</Text></View>)}<Text style={s.muted}>La suite no sustituye pruebas físicas de cámara, iOS y conexión real entre cuentas.</Text></View>
+ <View style={s.surface}>
+  <Text style={s.h2}>AUTO QA</Text>
+  <Text accessibilityLiveRegion="polite" style={s.label}>{qa
+   ? `${qa.passed} superadas · ${qa.failed} fallidas · ${qa.skipped.length} omitidas`
+   : 'Ejecutando pruebas…'}</Text>
+  {qa&&<Text style={s.muted}>Duración: {qa.durationMs} ms · Pruebas de lógica con datos aislados.</Text>}
+  <Action label="Ejecutar AUTO QA" disabled={busy} onPress={()=>setQa(runQaReport())} kind="signal"/>
+  {qa&&<Action label={showQa?'Ocultar informe':'Ver informe automático'} onPress={()=>setShowQa(x=>!x)} kind="outline"/>}
+  {showQa&&qa?.results.map(r=><View key={r.group+':'+r.name}>
+   <Text style={r.passed?s.label:s.error}>{r.passed?'Superada':'Fallida'} · {r.group}</Text>
+   <Text style={s.muted}>{r.name}{r.error?' — '+r.error:''}</Text>
+  </View>)}
+  <Text style={s.label}>Validación pendiente</Text>
+  {qa?.skipped.map(r=><Text key={r.name} style={s.muted}>{r.name} · {r.area}</Text>)}
+ </View>
  <Action label="Raw Moment en 15 segundos" disabled={busy} onPress={startTimer} kind="signal"/>
  <Action label="Probar doble cámara ahora" disabled={busy} onPress={directCamera}/>
  <Action label="Notificación en 5 segundos" disabled={busy} onPress={testNotice} kind="outline"/>

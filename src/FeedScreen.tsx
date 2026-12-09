@@ -11,7 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {readState,updateState,subscribe,type Finished} from './session';
 import {formatTime} from './run.mjs';
 import {DAY,postPayload,photoPaths,isActivePost,type Audience} from './socialPayload.mjs';
-import {BUCKET,uploadPhoto,signPhoto} from './socialMedia';
+import {BUCKET,uploadPhoto,signPostPhotos} from './socialMedia';
 type Post=FrameLayout&{id:string;author_id:string;client_run_id:string;distance_m:number;active_seconds:number;audience:Audience;published_at:string};
 type Runner={id:string;username:string;display_name:string};
 type Card=Post&{author?:Runner;back?:string|null;front?:string|null};
@@ -76,19 +76,9 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
    if(de)throw de;
    for(const runner of (d??[]) as Runner[])people[runner.id]=runner;
   }
-  const cards:Card[]=[];
-  // Bounded sequential batches; failures remain visible as an image-unavailable state.
-  // Never create a URL that extends beyond the remaining visibility window for other authors.
-  for(const p of all){
-   if(!alive.current)return;
-   const [backPath,frontPath]=photoPaths(p.author_id,p.client_run_id);
-   const expires=p.author_id===uid?60:Math.min(60,Math.floor((Date.parse(p.published_at)+DAY-Date.now())/1000));
-   let back:string|null=null,front:string|null=null;
-   if(expires>0){
-    try{const bucket=client.storage.from(BUCKET);const pair=await Promise.all([bucket.createSignedUrl(backPath,expires),bucket.createSignedUrl(frontPath,expires)]);back=pair[0].data?.signedUrl??null;front=pair[1].data?.signedUrl??null;}catch{}
-   }
-   cards.push({...p,author:people[p.author_id],back,front});
-  }
+  if(!alive.current)return;
+  const signed=await signPostPhotos(client,all,uid);
+  const cards:Card[]=all.map(p=>({...p,author:people[p.author_id],...signed.get(p.id)}));
   if(alive.current){setPosts(cards.filter(p=>isActivePost(p,Date.now())));setArchive(cards.filter(p=>p.author_id===uid));setFriendIds(friends);setJoined(true);setLoaded(true);}
  }
  async function act(work:()=>Promise<void>){

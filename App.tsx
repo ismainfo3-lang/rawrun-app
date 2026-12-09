@@ -14,12 +14,13 @@ import {advanceMoment,snoozeMoment,shortMoment,canCapture} from './src/moment.mj
 import {askMomentNotifications,syncMomentNotification,onMomentTap} from './src/momentNotifications';
 import {MomentCapture,RawFrame} from './src/MomentCapture';
 import {deletePair} from './src/momentMedia';
-import {DeveloperLab} from './src/DeveloperLab';
 import {AccountScreen} from './src/AccountScreen';
 import {BackupScreen} from './src/BackupScreen';
 import {FriendsScreen} from './src/FriendsScreen';
 import {FeedScreen} from './src/FeedScreen';
 import {useAuthRefresh} from './src/backend';
+
+const DeveloperLab = __DEV__ ? (require('./src/DeveloperLab') as typeof import('./src/DeveloperLab')).DeveloperLab : null;
 
 export default function App() {
   const [tab,setTab] = useState<Tab>('Hoy');
@@ -216,7 +217,7 @@ export default function App() {
   function openProfile(){setNameDraft(profile.name);setGoalDraft(String(profile.weeklyKm));setEditProfile(true);}
   function saveProfile(){const goal=Number(goalDraft.replace(',','.'));if(!Number.isFinite(goal)||goal<1||goal>300){Alert.alert('Objetivo semanal','Introduce un objetivo entre 1 y 300 km.');return;}void mutate(s=>({...s,localProfile:{name:nameDraft.trim().slice(0,60),weeklyKm:goal}})).then(()=>setEditProfile(false)).catch(()=>Alert.alert('No se pudo guardar el perfil'));}
 
-  if(__DEV__&&developerOpen&&!run)return <DeveloperLab onClose={()=>setDeveloperOpen(false)}/>;
+  if(DeveloperLab&&developerOpen&&!run)return <DeveloperLab onClose={()=>setDeveloperOpen(false)}/>;
   return <SafeAreaView style={s.safe}>
     <StatusBar barStyle="dark-content"/>
     <View style={s.header}><Brand/><View style={s.headerRight}><Text style={s.micro}>{new Date(now).toLocaleDateString('es-ES',{day:'2-digit',month:'short'}).toUpperCase()}</Text><Pressable accessibilityRole="button" accessibilityLabel="Mi perfil" onPress={()=>setTab('Perfil')} style={s.avatarSmall}><Text style={s.avatarText}>{profile.name.slice(0,1).toUpperCase()||'R'}</Text></Pressable></View></View>

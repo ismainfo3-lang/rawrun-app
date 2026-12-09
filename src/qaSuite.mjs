@@ -40,3 +40,23 @@ export function runQaSuite(){
  });
  return results;
 }
+
+const untested = Object.freeze([
+ {name:'Cámara, orientación visual JPEG y permisos', area:'iPhone físico'},
+ {name:'GPS al bloquear el iPhone, batería y avisos locales', area:'iPhone físico'},
+ {name:'Navegación, VoiceOver y tamaño del texto', area:'Interfaz iOS'},
+ {name:'Inicio de sesión, políticas RLS y almacenamiento', area:'Integración Supabase'},
+]);
+
+export function runQaReport(){
+ const started=Date.now();
+ const results=runQaSuite();
+ const failed=results.filter(result=>!result.passed).length;
+ return {
+  results,
+  passed:results.length-failed,
+  failed,
+  skipped:untested,
+  durationMs:Math.max(0,Date.now()-started),
+ };
+}

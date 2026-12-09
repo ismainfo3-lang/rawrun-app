@@ -7,3 +7,10 @@
 - M5: mutual friends, feed, comments, one fire reaction, 24-hour expiry, private archive, report/block and account deletion.
 - M6: ES/EN, share cards, streaks and challenges; privacy and Apple review readiness; private beta then App Store.
 Recap, clubs and premium are later milestones. No paid services without owner approval.
+
+## Secuencia de entrega actual
+
+- Estabilidad y AUTO QA. Ejecutar regresiones portables y separar los resultados de la validación física. El feed firma fotos privadas por lotes de vigencia equivalente.
+- Interacciones. Implementar fuego y comentarios con políticas heredadas de la visibilidad de cada publicación.
+- Moderación y experiencia de feed. Añadir reportes, bloqueo, paginación y pruebas de interfaz antes de ampliar la beta.
+- Raw Studio. Probar visualmente las ocho orientaciones con iOS y añadir encuadre con desplazamiento y zoom conservando los diseños existentes.

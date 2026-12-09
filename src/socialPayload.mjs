@@ -12,3 +12,11 @@ export function photoPaths(uid,id){
  return [uid+'/'+id+'/back.jpg',uid+'/'+id+'/front.jpg'];
 }
 export function isActivePost(post,now){const stamp=Date.parse(post.published_at);return Number.isFinite(stamp)&&stamp+DAY>now;}
+
+export function photoLinkLifetime(post,uid,now){
+ if(post.author_id===uid)return 60;
+ const remaining=Math.floor((Date.parse(post.published_at)+DAY-now)/1000);
+ if(!Number.isFinite(remaining)||remaining<1)return 0;
+ // Common durations let the feed sign several paths in a single request.
+ return remaining<10?1:Math.min(60,Math.floor(remaining/10)*10);
+}
