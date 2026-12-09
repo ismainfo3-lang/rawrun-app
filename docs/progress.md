@@ -19,7 +19,7 @@
 - La migración de interacciones se aplicó con autorización al backend oficial. Sus dos tablas tienen RLS, el contador negó una solicitud anónima (HTTP 401) y se comprobó que el bucket de fotos continúa privado.
 - Developer Lab permite probar fuego y comentarios con datos en memoria. El feed carga páginas independientes y admite arrastrar para actualizar.
 - ImageIO interpretó las ocho orientaciones del JPEG sanitizado y no detectó GPS en la salida. Se añadió un runner para reproducirlo en macOS y un editor de prueba sin cámara en Developer Lab.
-- El scheme RawRunSimulatorQA prueba navegación y acceso invitado con el backend desactivado. La prueba física del editor, la publicación de fotos y el acceso entre cuentas siguen pendientes.
+- Pasaron los dos recorridos de RawRunSimulatorQA en iPhone 17 simulado, con build Release y el backend desactivado. Se comprobó la navegación, el acceso invitado y la ausencia de Developer Lab, y se revisó la captura de Perfil. La prueba física del editor, la publicación de fotos y el acceso entre cuentas siguen pendientes.
 
 ## Preparación comercial
 
