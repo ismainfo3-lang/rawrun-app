@@ -4,18 +4,15 @@ import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {sanitizeJpegForUpload,stripJpegMetadata} from '../src/jpegPrivacy.mjs';
-import {sampleJpegBase64} from '../tests/simulator/orientation-fixture.mjs';
+import {stripJpegMetadata} from '../src/jpegPrivacy.mjs';
+import {makeStudioTestJpeg} from '../src/qaFixtures/studioPhotos.mjs';
 
-const original=Buffer.from(sampleJpegBase64,'base64');
+const original=makeStudioTestJpeg(1);
 const pixels=stripJpegMetadata(original);
 const folder=await mkdtemp(join(tmpdir(),'rawrun-jpeg-qa-'));
 try{
  for(let orientation=1;orientation<=8;orientation++){
-  const exif=Buffer.from([255,225,0,34,69,120,105,102,0,0,77,77,0,42,0,0,0,8,0,1,1,18,0,3,0,0,0,1,0,orientation,0,0,0,0,0,0]);
-  const comment=Buffer.from([255,254,0,4,91,92]);
-  const source=Buffer.concat([original.subarray(0,2),exif,comment,original.subarray(2)]);
-  const result=sanitizeJpegForUpload(source);
+  const result=makeStudioTestJpeg(orientation);
   assert.deepEqual(stripJpegMetadata(result),pixels);
   await writeFile(join(folder,orientation+'.jpg'),result);
  }

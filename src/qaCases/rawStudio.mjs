@@ -1,5 +1,6 @@
+import {makeStudioTestJpeg,studioTestPhotoUri} from '../qaFixtures/studioPhotos.mjs';
 import {normalizeFrame,swapFrame,DEFAULT_FRAME} from '../studioLayout.mjs';
-import {readJpegOrientation,sanitizeJpegForUpload,stripJpegMetadata} from '../jpegPrivacy.mjs';
+import {readJpegOrientation,sanitizeJpegForUpload,stripJpegMetadata,decodeBase64} from '../jpegPrivacy.mjs';
 export function register(test,assert){
 const body=[255,218,0,2,12,255,0,13,255,217];
 function oriented(n,little=false){
@@ -13,4 +14,13 @@ test('layout swap and all chosen values persist',()=>{const f=normalizeFrame({fr
 test('EXIF orientation 1–8 survives without GPS, other tags or comments',()=>{for(const little of [true,false])for(let n=1;n<=8;n++){const source=oriented(n,little);assert.equal(readJpegOrientation(source),n);const clean=sanitizeJpegForUpload(source);assert.equal(readJpegOrientation(clean),n);assert.deepEqual([...stripJpegMetadata(clean)],[255,216,...body]);assert.equal(clean.length,n===1?body.length+2:body.length+38);if(n!==1){assert.equal(clean[20],0);assert.equal(clean[21],1);}}});
 test('already upright source without EXIF does not gain metadata',()=>{const source=Uint8Array.from([255,216,...body]);assert.deepEqual(sanitizeJpegForUpload(source),source);assert.throws(()=>sanitizeJpegForUpload(source.subarray(0,5)));});
 
+test('development image previews use the same sanitized JPEG bytes as ImageIO checks',()=>{
+ for(let value=1;value<=8;value++){
+  const encoded=studioTestPhotoUri(value).split(',')[1];
+  const bytes=decodeBase64(encoded);
+  assert.deepEqual([...bytes],[...makeStudioTestJpeg(value)]);
+  assert.equal(readJpegOrientation(bytes),value);
+ }
+ assert.throws(()=>studioTestPhotoUri(0));
+});
 }
