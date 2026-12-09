@@ -8,3 +8,7 @@ Revisión de la configuración local y de los requisitos de Apple a 9 de diciemb
 - **Acceso a la beta.** Antes de invitar a participantes hacen falta una prueba de confirmación de correo con el sistema de envío previsto, recorridos con roles y cuentas de prueba aislados, y validación física conjunta de GPS, cámara, permisos y publicación. El límite de edad de la beta y la clasificación que se presenta a Apple se verifican por separado.
 
 La instalación actual usa firma de desarrollo personal. La publicación y la contratación de servicios quedan sujetas a autorización del propietario.
+
+## Revisión del backend
+
+El asesor de seguridad de Supabase informó que la detección de contraseñas filtradas está desactivada. La confirmación de correo sigue siendo parte del flujo y esta revisión no cambió la configuración de autenticación. [Seguridad de contraseñas en Supabase](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)

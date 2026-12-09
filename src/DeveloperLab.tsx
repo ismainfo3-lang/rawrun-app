@@ -6,6 +6,7 @@ import {theme as t} from './theme';
 import {MomentCapture,RawFrame} from './MomentCapture';
 import {deletePair,photoUri} from './momentMedia';
 import {EngagementSandbox} from './EngagementSandbox';
+import {RoutePreview} from './RoutePreview';
 import {StudioSandbox} from './StudioSandbox';
 import {StudioEditor} from './RawStudio';
 import {DEFAULT_FRAME,type FrameLayout} from './studioLayout.mjs';
@@ -119,6 +120,7 @@ export function DeveloperLab({onClose}:{onClose:()=>void}){
  <Action label="Probar doble cámara ahora" disabled={busy} onPress={directCamera}/>
  <Action label="Notificación en 5 segundos" disabled={busy} onPress={testNotice} kind="outline"/>
  <Action label="Simular recorrido GPS" disabled={busy} onPress={simulateRoute} kind="outline"/>
+ {run?.route&&run.route.length>1&&<RoutePreview route={run.route}/>}
  {run?.momentStatus==='offered'&&<View style={s.surface}><Text style={s.h2}>Es tu momento.</Text><Action label="Capturar Raw Moment" disabled={busy} onPress={()=>setCapture(true)}/>{!run.momentSnoozed&&<Action label="Aplazar 3 min" disabled={busy} onPress={snooze} kind="outline"/>}<Action label="Simular caducidad" disabled={busy} onPress={expire} kind="outline"/></View>}
  {run?.momentStatus==='snoozed'&&<View style={s.surface}><Action label="Adelantar fin del aplazamiento" disabled={busy} onPress={()=>{const r=current.current;if(r){assign(advanceSnooze(r,Date.now()));void act(cancelDevAlerts);}}}/><Action label="Simular caducidad" disabled={busy} onPress={expire} kind="outline"/></View>}
  {run?.momentPhotos&&<><Action label={studio?'Cerrar Raw Studio de prueba':'Probar Raw Studio'} disabled={busy} kind="signal" onPress={()=>setStudio(v=>!v)}/>{studio?<StudioEditor photos={{back:photoUri(run.momentPhotos.back),front:photoUri(run.momentPhotos.front)}} layout={layout} metrics={{distanceM:7240,activeMs:2210000}} onChange={setLayout} disabled={busy}/>:<RawFrame pair={run.momentPhotos}/>}<Text style={s.muted}>Vista de prueba: estadísticas ficticias. Nada se publica ni se guarda en tu diario.</Text><Action label="Ver captura de prueba" disabled={busy} onPress={()=>setCapture(true)}/></>}

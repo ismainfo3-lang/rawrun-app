@@ -8,10 +8,11 @@ import {register as friendRules} from './qaCases/friendRules.mjs';
 import {register as moment} from './qaCases/moment.mjs';
 import {register as rawStudio} from './qaCases/rawStudio.mjs';
 import {register as route} from './qaCases/route.mjs';
+import {register as routePreview} from './qaCases/routePreview.mjs';
 import {register as run} from './qaCases/run.mjs';
 import {register as socialPayload} from './qaCases/socialPayload.mjs';
-export const suiteNames=Object.freeze(["activity","authValidation","backupPayload","devSimulation","engagementRules","feedPagination","friendRules","moment","rawStudio","route","run","socialPayload"]);
-const suites=[activity,authValidation,backupPayload,devSimulation,engagementRules,feedPagination,friendRules,moment,rawStudio,route,run,socialPayload];
+export const suiteNames=Object.freeze(["activity","authValidation","backupPayload","devSimulation","engagementRules","feedPagination","friendRules","moment","rawStudio","route","routePreview","run","socialPayload"]);
+const suites=[activity,authValidation,backupPayload,devSimulation,engagementRules,feedPagination,friendRules,moment,rawStudio,route,routePreview,run,socialPayload];
 function same(a,b){
  if(Object.is(a,b))return true;
  if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false;

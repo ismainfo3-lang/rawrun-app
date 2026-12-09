@@ -25,6 +25,11 @@
 
 - El estado de la firma, las barreras de moderación y los requisitos de Apple quedan registrados en [app-store-readiness.md](app-store-readiness.md).
 
+## Experiencia deportiva
+
+- El detalle del diario dibuja los puntos GPS que el dispositivo ya guardó. El trazado se mantiene local, respeta las pausas y omite los tramos sin datos continuos. Developer Lab lo puede mostrar con el recorrido ficticio.
+- Los parciales por kilómetro siguen pendientes. Los puntos históricos no incluyen el reloj activo de cada punto, así que los tiempos de cada parcial requieren un cambio de captura y cobertura de migración.
+
 ## Retomar
 
 1. Actualizar `main` conservando cambios locales y ejecutar `npm run qa` con Node 22.
