@@ -14,8 +14,15 @@
 - Las pruebas PostgreSQL aplican la migración desde el repositorio sobre datos efímeros y comprueban los permisos desde cinco perspectivas, incluidos anónimo y usuario autenticado fuera del directorio.
 - Ver los límites de cobertura y privacidad en [engagement.md](engagement.md). La validación de interfaz y el uso de sesiones de Supabase de prueba siguen pendientes.
 
+## Segunda pasada de QA y feed
+
+- La migración de interacciones se aplicó con autorización al backend oficial. Sus dos tablas tienen RLS, el contador negó una solicitud anónima (HTTP 401) y se comprobó que el bucket de fotos continúa privado.
+- Developer Lab permite probar fuego y comentarios con datos en memoria. El feed carga páginas independientes y admite arrastrar para actualizar.
+- ImageIO interpretó las ocho orientaciones del JPEG sanitizado y no detectó GPS en la salida. Se añadió un runner para reproducirlo en macOS.
+- El scheme RawRunSimulatorQA prueba navegación y acceso invitado con el backend desactivado. La prueba física del editor, la publicación de fotos y el acceso entre cuentas siguen pendientes.
+
 ## Retomar
 
 1. Actualizar `main` conservando cambios locales y ejecutar `npm run qa` con Node 22.
-2. Continuar con moderación, bloqueo y denuncia. Añadir actualización por gesto, paginación del feed y validación de interfaz en simulador.
+2. Continuar con moderación, bloqueo y denuncia. Ampliar la validación de interfaz a los recorridos autenticados con un backend de pruebas e incorporar zoom y desplazamiento a Raw Studio.
 3. Registrar cobertura y bloqueos en este documento y agrupar la validación física antes de la beta.

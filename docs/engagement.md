@@ -9,3 +9,5 @@ La migración `raw_moment_engagement` añade dos tablas con RLS y un contador po
 `npm run qa` prueba la normalización de comentarios. GitHub Actions aplica la migración en PostgreSQL aislado y comprueba visibilidad, creación, edición, borrado, duplicados y caducidad con roles de propietario, amigo, usuario ajeno y anónimo. El ensayo usa el esquema mínimo de visibilidad de RawRun y no crea cuentas ni actividad en Supabase.
 
 La validación de interfaz y los recorridos con sesiones reales en un entorno de prueba siguen pendientes. Antes de abrir la beta se necesitan denuncia, bloqueo, moderación y límites de abuso. No hay avisos de interacciones todavía.
+
+En Developer Lab, **Probar fuego y comentarios** usa la misma interfaz con una publicación aislada en memoria. Al cerrarla se descartan sus datos. En el feed autenticado se puede arrastrar para actualizar y cargar páginas separadas en Amigos, Explorar y Recuerdos.

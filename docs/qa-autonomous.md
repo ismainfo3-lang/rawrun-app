@@ -6,3 +6,13 @@ Important boundaries: pure logic tests are not live UI, network, native hardware
 ## Informe de AUTO QA
 
 El panel informa de resultados, errores, duración y áreas omitidas. Puede ejecutarse de nuevo desde Developer Lab. El runner de Node muestra los mismos resultados y devuelve código distinto de cero cuando falla una prueba. La simulación cubre carreras cortas, carreras largas con pausa, el límite de visibilidad de fotos, caducidad y orientación EXIF en ambas variantes de byte order.
+
+## Regresión de imagen con ImageIO
+
+En macOS, `node scripts/qa-ios-orientation.mjs` genera ocho JPEG sintéticos con la misma imagen, los procesa con el sanitizador de producción y comprueba la orientación y las dimensiones interpretadas por ImageIO. También verifica la ausencia de GPS y que los datos de imagen comprimidos conservan el mismo contenido. Queda pendiente el recorrido completo en un iPhone con fotos de cámara y enlaces privados reales.
+
+## Interfaz iOS aislada
+
+Usa un simulador nuevo, nunca un dispositivo físico en esta suite. Desde una copia de trabajo con el proyecto iOS y los pods generados, ejecuta `ruby scripts/configure-ios-ui-tests.rb` para crear el scheme `RawRunSimulatorQA`. Usa el Ruby con la gema `xcodeproj` instalada por CocoaPods. Ejecuta el scheme con Xcode o con `xcodebuild test -workspace ios/RawRun.xcworkspace -scheme RawRunSimulatorQA -configuration Release -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO`.
+
+Para aislar el backend, define `EXPO_NO_DOTENV=1` y deja vacías ambas variables públicas de Supabase durante la compilación. El recorrido comprueba navegación principal, acceso al feed como invitado y ausencia de Developer Lab en Release. No accede al GPS ni a la cámara. XCUITest adjunta una captura de Perfil al resultado del test.

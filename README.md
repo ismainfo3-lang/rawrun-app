@@ -4,7 +4,7 @@ RawRun registra carreras y convierte cada Raw Moment en un recuerdo de dos fotog
 
 ## Estado actual
 
-El registro local funciona con GPS en primer y segundo plano, pausa, recuperación e historial. La aplicación incluye Raw Moment, doble cámara, notificaciones locales, autenticación, copias privadas, amistades, feed y Raw Studio con Stack y Magazine. El backend usa Supabase con acceso por cuenta, políticas RLS y almacenamiento privado de fotografías.
+El registro local funciona con GPS en primer y segundo plano, pausa, recuperación e historial. La aplicación incluye Raw Moment, doble cámara, notificaciones locales, autenticación, copias privadas, amistades, feed con fuego y comentarios, y Raw Studio con Stack y Magazine. El backend usa Supabase con acceso por cuenta, políticas RLS y almacenamiento privado de fotografías.
 
 La hoja de ruta está en [docs/roadmap.md](docs/roadmap.md) y el estado de cada entrega en [docs/progress.md](docs/progress.md).
 

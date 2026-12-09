@@ -1,9 +1,10 @@
-import React,{useEffect,useRef,useState} from 'react';
-import {Alert,AppState,Modal,Pressable,SafeAreaView,ScrollView,Text,View} from 'react-native';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {Alert,AppState,Modal,Pressable,RefreshControl,SafeAreaView,ScrollView,Text,View} from 'react-native';
 import type {Session,SupabaseClient} from '@supabase/supabase-js';
 import {supabase} from './backend';
 import {PostEngagement} from './PostEngagement';
-import {fetchEngagement,type Engagement} from './socialEngagement';
+import {engagementApi,type Engagement} from './socialEngagement';
+import {FEED_PAGE_SIZE,mergeFeedItems,sliceFeedPage,type FeedCursor} from './feedPagination.mjs';
 import {Action,s,FrameMark} from './ui';
 import {theme as t} from './theme';
 import {StudioFrame,StudioEditor} from './RawStudio';
@@ -17,6 +18,11 @@ import {BUCKET,uploadPhoto,signPostPhotos} from './socialMedia';
 type Post=FrameLayout&{id:string;author_id:string;client_run_id:string;distance_m:number;active_seconds:number;audience:Audience;published_at:string};
 type Runner={id:string;username:string;display_name:string};
 type Card=Post&{author?:Runner;back?:string|null;front?:string|null;engagement?:Engagement};
+type FeedSection='Amigos'|'Explorar'|'Recuerdos';
+type FeedPage={items:Card[];cursor:FeedCursor|null};
+const emptyPages:Record<FeedSection,FeedPage>={
+ Amigos:{items:[],cursor:null},Explorar:{items:[],cursor:null},Recuerdos:{items:[],cursor:null},
+};
 const cols='id,author_id,client_run_id,distance_m,active_seconds,audience,published_at,frame_style,frame_primary,frame_ratio,frame_corner,frame_fit,frame_stats';
 export function FeedScreen({onClose}:{onClose:()=>void}){
  const [session,setSession]=useState<Session|null>(null),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false);
@@ -26,16 +32,29 @@ export function FeedScreen({onClose}:{onClose:()=>void}){
   return()=>subscription.unsubscribe();
  },[]);
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>{if(!busy)onClose();}}>
- <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / FEED</Text><Pressable disabled={busy} onPress={onClose} style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
- <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
- <Text style={s.display}>Raw Moments.</Text><Text style={s.body}>Una carrera. Dos miradas.</Text>
- {!loaded?<Text style={s.muted}>Comprobando cuenta…</Text>:!session||!supabase?<View style={s.empty}><Text style={s.h2}>Inicia sesión.</Text><Text style={s.muted}>Ve a Perfil &gt; Cuenta e inicio de sesión.</Text></View>:<FeedBody key={session.user.id} client={supabase} uid={session.user.id} email={session.user.email??'Tu cuenta'} onBusy={setBusy}/>}
- </ScrollView></SafeAreaView></Modal>;
+ <SafeAreaView style={s.safe}><View style={s.modalHeader}><Text style={s.micro}>RAW / FEED</Text><Pressable disabled={busy} accessibilityRole="button" accessibilityLabel="Cerrar" onPress={onClose} style={s.close}><Text style={s.label}>Cerrar</Text></Pressable></View>
+ {session&&supabase
+  ? <FeedBody key={session.user.id} client={supabase} uid={session.user.id} email={session.user.email??'Tu cuenta'} onBusy={setBusy}/>
+  : <ScrollView contentContainerStyle={s.content}>
+     <FeedTitle/>
+     {!loaded
+      ? <Text style={s.muted}>Comprobando cuenta…</Text>
+      : <View style={s.empty}><Text style={s.h2}>Inicia sesión.</Text><Text style={s.muted}>Ve a Perfil &gt; Cuenta e inicio de sesión.</Text></View>}
+    </ScrollView>}
+ </SafeAreaView></Modal>;
+}
+function FeedTitle(){
+ return <><Text style={s.display}>Raw Moments.</Text><Text style={s.body}>Una carrera. Dos miradas.</Text></>;
 }
 function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;email:string;onBusy:(v:boolean)=>void}){
+ const api=useMemo(()=>engagementApi(client),[client]);
+ const [pulling,setPulling]=useState(false);
  const [joined,setJoined]=useState(false),[loaded,setLoaded]=useState(false);
- const [history,setHistory]=useState<Finished[]>([]),[posts,setPosts]=useState<Card[]>([]),[archive,setArchive]=useState<Card[]>([]),[friendIds,setFriendIds]=useState<string[]>([]);
- const [section,setSection]=useState<'Amigos'|'Explorar'|'Recuerdos'|'Publicar'>('Amigos');
+ const [history,setHistory]=useState<Finished[]>([]);
+ const [pages,setPages]=useState(emptyPages);
+ const [friendIds,setFriendIds]=useState<string[]>([]);
+ const [knownPublished,setKnownPublished]=useState<string[]>([]);
+ const [section,setSection]=useState<FeedSection|'Publicar'>('Amigos');
  const [audience,setAudience]=useState<Audience>('friends'),[selected,setSelected]=useState<string|null>(null);
  const [layout,setLayout]=useState<FrameLayout>({...DEFAULT_FRAME});
  const [editId,setEditId]=useState<string|null>(null),[editLayout,setEditLayout]=useState<FrameLayout>({...DEFAULT_FRAME});
@@ -54,43 +73,91 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
    if(alive.current)await refresh();
   });
   const tick=setInterval(()=>setNow(Date.now()),1000);
-  const sub=AppState.addEventListener('change',state=>{if(state==='active'&&alive.current&&!lock.current){setPosts([]);setArchive([]);void act(refresh);}});
+  const sub=AppState.addEventListener('change',state=>{if(state==='active'&&alive.current&&!lock.current){setPages(emptyPages);void act(refresh);}});
   return()=>{alive.current=false;unsub();clearInterval(tick);sub.remove();onBusy(false);};
  },[]);
  async function checkedUser(){const {data,error}=await client.auth.getUser();if(error||data.user?.id!==uid)throw Error('Sesión no disponible o modificada.');}
- async function refresh(){
-  await checkedUser();
-  const {data:own,error:oe}=await client.from('runner_directory').select('id').eq('id',uid).maybeSingle();
-  if(oe)throw oe;
-  if(!own){if(alive.current){setJoined(false);setPosts([]);setArchive([]);setLoaded(true);}return;}
-  const {data:links,error:le}=await client.from('friendships').select('requester_id,recipient_id').eq('status','accepted').or('requester_id.eq.'+uid+',recipient_id.eq.'+uid);
-  if(le)throw le;
-  const friends=(links??[]).map(r=>r.requester_id===uid?r.recipient_id:r.requester_id);
-  const stamp=Date.now();
-  const {data:active,error:ae}=await client.from('raw_moments').select(cols).gt('published_at',new Date(stamp-DAY).toISOString()).order('published_at',{ascending:false}).limit(30);
-  if(ae)throw ae;
-  const {data:mine,error:me}=await client.from('raw_moments').select(cols).eq('author_id',uid).order('published_at',{ascending:false}).limit(100);
-  if(me)throw me;
-  const all=[...new Map([...(active??[]),...(mine??[])].map(p=>[p.id,p as Post])).values()];
+ async function readPage(view:FeedSection,friends:string[],cursor?:FeedCursor){
+  let query=client.from('raw_moments').select(cols)
+   .order('published_at',{ascending:false}).order('id',{ascending:false}).limit(FEED_PAGE_SIZE+1);
+  if(view==='Recuerdos')query=query.eq('author_id',uid);
+  else{
+   query=query.gt('published_at',new Date(Date.now()-DAY).toISOString());
+   if(view==='Amigos')query=query.in('author_id',[uid,...friends]);
+   else query=query.eq('audience','community');
+  }
+  if(cursor)query=query.or(`published_at.lt.${cursor.published_at},and(published_at.eq.${cursor.published_at},id.lt.${cursor.id})`);
+  const {data,error}=await query;
+  if(error)throw error;
+  return sliceFeedPage((data??[]) as Post[]);
+ }
+ async function hydrate(all:Post[]){
   const people:Record<string,Runner>={};
   if(all.length){
    const {data:d,error:de}=await client.from('runner_directory').select('id,username,display_name').in('id',[...new Set(all.map(p=>p.author_id))]);
    if(de)throw de;
    for(const runner of (d??[]) as Runner[])people[runner.id]=runner;
   }
-  if(!alive.current)return;
+  if(!alive.current)return [];
   const [signed,engagement]=await Promise.all([
    signPostPhotos(client,all,uid),
-   fetchEngagement(client,all.map(p=>p.id)).catch(()=>null),
+   api.fetchEngagement(all.map(p=>p.id)).catch(()=>null),
   ]);
-  const cards:Card[]=all.map(p=>({...p,author:people[p.author_id],...signed.get(p.id),engagement:engagement?.get(p.id)}));
-  if(alive.current){setPosts(cards.filter(p=>isActivePost(p,Date.now())));setArchive(cards.filter(p=>p.author_id===uid));setFriendIds(friends);setJoined(true);setLoaded(true);}
+  return all.map((p):Card=>({...p,author:people[p.author_id],...signed.get(p.id),engagement:engagement?.get(p.id)}));
+ }
+ async function refresh(){
+  await checkedUser();
+  const {data:own,error:ownError}=await client.from('runner_directory').select('id').eq('id',uid).maybeSingle();
+  if(ownError)throw ownError;
+  if(!own){
+   if(alive.current){setJoined(false);setPages(emptyPages);setKnownPublished([]);setLoaded(true);}
+   return;
+  }
+  const {data:links,error:linksError}=await client.from('friendships').select('requester_id,recipient_id')
+   .eq('status','accepted').or('requester_id.eq.'+uid+',recipient_id.eq.'+uid);
+  if(linksError)throw linksError;
+  const friends=(links??[]).map(r=>r.requester_id===uid?r.recipient_id:r.requester_id);
+  const [friendsPage,explorePage,archivePage,published]=await Promise.all([
+   readPage('Amigos',friends),readPage('Explorar',friends),readPage('Recuerdos',friends),
+   client.from('raw_moments').select('client_run_id').eq('author_id',uid)
+    .order('published_at',{ascending:false}).limit(100),
+  ]);
+  if(published.error)throw published.error;
+  const all=mergeFeedItems(mergeFeedItems(friendsPage.items,explorePage.items),archivePage.items);
+  const cards=new Map((await hydrate(all)).map(card=>[card.id,card]));
+  function pageWithCards(page:typeof friendsPage):FeedPage{
+   return {items:page.items.map(post=>cards.get(post.id)??post),cursor:page.cursor};
+  }
+  if(alive.current){
+   setPages({Amigos:pageWithCards(friendsPage),Explorar:pageWithCards(explorePage),Recuerdos:pageWithCards(archivePage)});
+   setFriendIds(friends);
+   setKnownPublished((published.data??[]).map(post=>post.client_run_id));
+   setJoined(true);
+   setLoaded(true);
+  }
+ }
+ function loadMore(view:FeedSection){
+  const cursor=pages[view].cursor;
+  if(!cursor)return;
+  void act(async()=>{
+   await checkedUser();
+   const page=await readPage(view,friendIds,cursor);
+   const cards=await hydrate(page.items);
+   if(alive.current)setPages(current=>({
+    ...current,[view]:{items:mergeFeedItems(current[view].items,cards),cursor:page.cursor},
+   }));
+  });
  }
  async function act(work:()=>Promise<void>){
   if(lock.current)return;
   lock.current=true;setBusy(true);onBusy(true);setError('');setNotice('');
   try{await work();}catch(e){if(alive.current)setError(e instanceof Error?e.message:'No se pudo completar. Comprueba Internet y reintenta.');}
   finally{lock.current=false;if(alive.current){setBusy(false);onBusy(false);}}
+ }
+ function pullToRefresh(){
+  if(lock.current)return;
+  setPulling(true);
+  void act(refresh).finally(()=>{if(alive.current)setPulling(false);});
  }
  function publish(){
   if(!selected||!alive.current||lock.current)return;
@@ -161,11 +228,14 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
    });}}
   ]);
  }
- const visible=section==='Recuerdos'?archive:posts.filter(p=>isActivePost(p,now)&&(section==='Amigos'?(p.author_id===uid||friendIds.includes(p.author_id)):p.audience==='community'));
- const publishedIds=new Set(archive.map(p=>p.client_run_id));
+ const currentPage=section==='Publicar'?null:pages[section];
+ const visible=(currentPage?.items??[]).filter(post=>section==='Recuerdos'||isActivePost(post,now));
+ const publishedIds=new Set([...knownPublished,...pages.Recuerdos.items.map(post=>post.client_run_id)]);
  const eligible=history.filter(r=>r.momentPhotos&&!r.id.startsWith('dev-')&&(!r.backupOwner||r.backupOwner===uid)&&!publishedIds.has(r.id));
  const chosen=eligible.find(r=>r.id===selected);
- return <>
+ return <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled"
+  refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} tintColor={t.ink}/>}>
+ <FeedTitle/>
  {!!error&&<Text accessibilityRole="alert" style={s.error}>{error}</Text>}{!!notice&&<View style={s.signalSurface}><Text style={s.body}>{notice}</Text></View>}
  {!loaded?<><Text style={s.muted}>{busy?'Cargando momentos…':'No se pudo cargar.'}</Text><Action label="Reintentar" disabled={busy} onPress={()=>{void act(refresh);}}/></>:!joined?<View style={s.empty}><Text style={s.h2}>Activa tu perfil social.</Text><Text style={s.muted}>Ve a Comunidad &gt; Amigos y solicitudes y participa voluntariamente.</Text></View>:<>
  <View style={s.segment}>{(['Amigos','Explorar','Recuerdos','Publicar'] as const).map(x=><Pressable key={x} disabled={busy} accessibilityRole="button" accessibilityState={{selected:section===x}} onPress={()=>setSection(x)} style={[s.segmentItem,section===x&&s.segmentSelected]}><Text style={[s.micro,section===x&&{color:t.paper}]}>{x}</Text></Pressable>)}</View>
@@ -179,11 +249,12 @@ function FeedBody({client,uid,email,onBusy}:{client:SupabaseClient;uid:string;em
  <View style={s.spread}><View style={{flex:1}}><Text style={s.label}>{p.author?.display_name??'Corredor'}</Text><Text style={s.muted}>{p.author?'@'+p.author.username:''}</Text></View><Text style={s.micro}>{isActivePost(p,now)?p.audience==='friends'?'AMIGOS':'COMUNIDAD':'ARCHIVADO'}</Text></View>
  {editId===p.id&&p.author_id===uid?<><StudioEditor photos={{back:p.back,front:p.front}} layout={editLayout} metrics={{distanceM:p.distance_m,activeMs:p.active_seconds*1000}} onChange={setEditLayout} disabled={busy}/><Action label="Guardar diseño" disabled={busy} onPress={()=>saveDesign(p)} kind="signal"/><Action label="Cancelar edición" disabled={busy} kind="outline" onPress={()=>setEditId(null)}/></>:<StudioFrame photos={{back:p.back,front:p.front}} layout={normalizeFrame(p)} metrics={{distanceM:p.distance_m,activeMs:p.active_seconds*1000}}/>}
  <Text style={s.micro}>{new Date(p.published_at).toLocaleString('es-ES')}</Text>
- {p.engagement&&<PostEngagement client={client} uid={uid} summary={p.engagement} active={isActivePost(p,now)} disabled={busy}/>}
+ {p.engagement&&<PostEngagement api={api} uid={uid} summary={p.engagement} active={isActivePost(p,now)} disabled={busy}/>}
  {p.author_id===uid&&<>{editId!==p.id&&<Action label="Editar diseño" disabled={busy} kind="outline" onPress={()=>{setEditId(p.id);setEditLayout(normalizeFrame(p));}}/>}{history.some(r=>r.id===p.client_run_id&&r.backupOwner===uid&&r.momentPhotos)&&<Action label="Corregir orientación de fotos" disabled={busy} kind="outline" onPress={()=>repair(p)}/>}<Action label="Retirar publicación" disabled={busy} onPress={()=>remove(p)} kind="outline"/></>}
  </View>)}
+ {currentPage?.cursor&&<Action label="Cargar más momentos" disabled={busy} onPress={()=>loadMore(section)} kind="outline"/>}
  <Text style={s.muted}>Las imágenes usan enlaces temporales. Si no cargan, actualiza. En Amigos se incluyen tus propias publicaciones; Explorar muestra las de audiencia Comunidad.</Text>
  </>}
  </>}
- </>;
+ </ScrollView>;
 }

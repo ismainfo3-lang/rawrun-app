@@ -5,6 +5,7 @@ import {Action,Brand,FrameMark,Metric,s} from './ui';
 import {theme as t} from './theme';
 import {MomentCapture,RawFrame} from './MomentCapture';
 import {deletePair,photoUri} from './momentMedia';
+import {EngagementSandbox} from './EngagementSandbox';
 import {StudioEditor} from './RawStudio';
 import {DEFAULT_FRAME,type FrameLayout} from './studioLayout.mjs';
 import {runQaReport,type QaReport} from './qaSuite.mjs';
@@ -29,6 +30,7 @@ export function DeveloperLab({onClose}:{onClose:()=>void}){
  const [run,setRun]=useState<Run|null>(null);
  const [qa,setQa]=useState<QaReport|null>(null);
  const [showQa,setShowQa]=useState(false);
+ const [showSocial,setShowSocial]=useState(false);
  useEffect(()=>{if(__DEV__)setQa(runQaReport());},[]);
  const [now,setNow]=useState(Date.now());
  const [capture,setCapture]=useState(false);
@@ -55,7 +57,7 @@ export function DeveloperLab({onClose}:{onClose:()=>void}){
  }
  async function reset(){
   const old=current.current;
-  assign(null);setCapture(false);setStudio(false);setLayout({...DEFAULT_FRAME});
+  assign(null);setCapture(false);setStudio(false);setShowSocial(false);setLayout({...DEFAULT_FRAME});
   if(old?.momentPhotos)await deletePair(old.momentPhotos);
   await cancelDevAlerts();
  }
@@ -107,6 +109,8 @@ export function DeveloperLab({onClose}:{onClose:()=>void}){
   <Text style={s.label}>Validación pendiente</Text>
   {qa?.skipped.map(r=><Text key={r.name} style={s.muted}>{r.name} · {r.area}</Text>)}
  </View>
+ <Action label={showSocial?'Cerrar prueba de interacciones':'Probar fuego y comentarios'} disabled={busy} onPress={()=>setShowSocial(open=>!open)} kind="outline"/>
+ {showSocial&&<EngagementSandbox/>}
  <Action label="Raw Moment en 15 segundos" disabled={busy} onPress={startTimer} kind="signal"/>
  <Action label="Probar doble cámara ahora" disabled={busy} onPress={directCamera}/>
  <Action label="Notificación en 5 segundos" disabled={busy} onPress={testNotice} kind="outline"/>

@@ -12,5 +12,5 @@ Recap, clubs and premium are later milestones. No paid services without owner ap
 
 - Estabilidad y AUTO QA. Ejecutar regresiones portables y separar los resultados de la validación física. El feed firma fotos privadas por lotes de vigencia equivalente.
 - Interacciones. Fuego y comentarios implementados con políticas heredadas de la visibilidad de cada publicación. Pendiente validar la interfaz y añadir avisos de interacciones.
-- Moderación y experiencia de feed. Añadir reportes, bloqueo, paginación y pruebas de interfaz antes de ampliar la beta.
+- Moderación y experiencia de feed. Añadir reportes, bloqueo y pruebas de interfaz autenticadas antes de ampliar la beta. El feed ya tiene paginación por sección y actualización por gesto.
 - Raw Studio. Probar visualmente las ocho orientaciones con iOS y añadir encuadre con desplazamiento y zoom conservando los diseños existentes.

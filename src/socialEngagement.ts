@@ -60,3 +60,16 @@ export async function removeComment(client:SupabaseClient,postId:string,authorId
  const {error}=await client.from(COMMENTS).delete().eq('id',id).eq('post_id',postId).eq('author_id',authorId);
  if(error)throw error;
 }
+
+export function engagementApi(client:SupabaseClient){
+ return {
+  fetchEngagement:(ids:string[])=>fetchEngagement(client,ids),
+  fetchComments:(postId:string,olderThan?:Comment)=>fetchComments(client,postId,olderThan),
+  writeFire:(postId:string,uid:string,on:boolean)=>writeFire(client,postId,uid,on),
+  addComment:(postId:string,uid:string,body:string,nonce:string)=>addComment(client,postId,uid,body,nonce),
+  editComment:(postId:string,uid:string,id:string,body:string)=>editComment(client,postId,uid,id,body),
+  removeComment:(postId:string,uid:string,id:string)=>removeComment(client,postId,uid,id),
+ };
+}
+
+export type EngagementApi=ReturnType<typeof engagementApi>;

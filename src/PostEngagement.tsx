@@ -1,14 +1,13 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {Alert,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
-import type {SupabaseClient} from '@supabase/supabase-js';
 import {Action,s} from './ui';
 import {theme as t} from './theme';
 import {COMMENT_LIMIT,commentBody} from './engagementRules.mjs';
-import {addComment,editComment,fetchComments,fetchEngagement,removeComment,writeFire,type Comment,type Engagement} from './socialEngagement';
+import type {Comment,Engagement,EngagementApi} from './socialEngagement';
 
-type Props={client:SupabaseClient;uid:string;active:boolean;summary:Engagement;disabled:boolean};
+type Props={api:EngagementApi;uid:string;active:boolean;summary:Engagement;disabled:boolean};
 
-export function PostEngagement({client,uid,active,summary,disabled}:Props){
+export function PostEngagement({api,uid,active,summary,disabled}:Props){
  const postId=summary.post_id;
  const [counts,setCounts]=useState(summary);
  const [thread,setThread]=useState<{items:Comment[];more:boolean}|null>(null);
@@ -31,12 +30,12 @@ export function PostEngagement({client,uid,active,summary,disabled}:Props){
   finally{lock.current=false;setBusy(false);}
  }
  async function refreshCounts(){
-  const next=(await fetchEngagement(client,[postId])).get(postId);
+  const next=(await api.fetchEngagement([postId])).get(postId);
   if(!next)throw Error('Esta publicación ya no está disponible.');
   setCounts(next);
  }
  async function loadComments(){
-  setThread(await fetchComments(client,postId));
+  setThread(await api.fetchComments(postId));
  }
  function toggleComments(){
   if(open){setOpen(false);return;}
@@ -47,14 +46,14 @@ export function PostEngagement({client,uid,active,summary,disabled}:Props){
   if(!thread?.more)return;
   const last=thread.items[thread.items.length-1];
   void act(async()=>{
-   const page=await fetchComments(client,postId,last);
+   const page=await api.fetchComments(postId,last);
    setThread({items:[...thread.items,...page.items],more:page.more});
   });
  }
  function toggleFire(){
   if(!active)return;
   void act(async()=>{
-   await writeFire(client,postId,uid,!counts.has_fire);
+   await api.writeFire(postId,uid,!counts.has_fire);
    await refreshCounts();
   });
  }
@@ -68,12 +67,12 @@ export function PostEngagement({client,uid,active,summary,disabled}:Props){
   void act(async()=>{
    const body=commentBody(draft);
    if(editing){
-    await editComment(client,postId,uid,editing,body);
+    await api.editComment(postId,uid,editing,body);
    }else{
     if(pending.current?.body!==body){
      pending.current={body,nonce:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)};
     }
-    await addComment(client,postId,uid,body,pending.current.nonce);
+    await api.addComment(postId,uid,body,pending.current.nonce);
    }
    clearDraft();
    await Promise.all([loadComments(),refreshCounts()]);
@@ -83,7 +82,7 @@ export function PostEngagement({client,uid,active,summary,disabled}:Props){
   Alert.alert('Eliminar comentario','¿Quieres eliminar tu comentario?',[
    {text:'Cancelar',style:'cancel'},
    {text:'Eliminar',style:'destructive',onPress:()=>{void act(async()=>{
-    await removeComment(client,postId,uid,comment.id);
+    await api.removeComment(postId,uid,comment.id);
     if(editing===comment.id)clearDraft();
     await Promise.all([loadComments(),refreshCounts()]);
    });}},
@@ -115,8 +114,8 @@ export function PostEngagement({client,uid,active,summary,disabled}:Props){
     : thread.items.map(item=><View key={item.id} style={styles.comment}>
       <Text style={s.label}>{item.displayName}</Text>
       <Text style={s.body}>{item.body}</Text>
-      {active&&item.author_id===uid&&<View style={styles.toolbar}>
-       <Pressable style={styles.smallControl} accessibilityRole="button" disabled={blocked} onPress={()=>{setEditing(item.id);setDraft(item.body);}}><Text style={s.link}>Editar</Text></Pressable>
+      {item.author_id===uid&&<View style={styles.toolbar}>
+       {active&&<Pressable style={styles.smallControl} accessibilityRole="button" disabled={blocked} onPress={()=>{setEditing(item.id);setDraft(item.body);}}><Text style={s.link}>Editar</Text></Pressable>}
        <Pressable style={styles.smallControl} accessibilityRole="button" disabled={blocked} onPress={()=>confirmRemove(item)}><Text style={s.error}>Eliminar</Text></Pressable>
       </View>}
      </View>)}
